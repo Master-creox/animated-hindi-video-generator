@@ -1,8 +1,10 @@
-# Character sheet — animated cartoonish host
+# Character sheet — animated cartoonish hosts and story characters
 
-The visual identity of every video: **animated, flat 2D cartoonish** —
-never photorealistic, never a real person's face. Two hosts alternate
-between videos; within one video the host never changes.
+The visual identity of every video, whatever the topic: **animated,
+flat 2D cartoonish** — never photorealistic, never a real person's
+face. Two hosts alternate between videos; within one video the host
+never changes. Story, comedy, history and festival videos add
+story-specific characters (below) alongside or instead of the host.
 
 Copy the host block **word for word** into every image and clip prompt.
 Consistency comes from repeating the exact description, not from a
@@ -26,6 +28,29 @@ A young Indian college-student man, clean-shaven, curly black hair,
 no glasses, dark jacket. Neon-lit studio background in blue and
 purple. Friendly, serious expression. Vertical 9:16 composition.
 ```
+
+## Story characters (new per story)
+
+For story, comedy, history, festival, or motivation videos, define
+each character once, in the same block shape, before generating any
+scene — then copy that block word for word into every prompt where
+the character appears:
+
+```
+Flat 2D cartoon animation style, bold clean outlines, cel shading.
+<age group + appearance: hair, clothes in fixed colours, one
+recognisable accessory>. <default expression>. Vertical 9:16 composition.
+```
+
+Rules:
+- One fixed outfit per character per video; colour is the fastest
+  consistency anchor across generated clips.
+- Keep the cast small (2–4 named characters); crowds are background
+  shapes, not faces.
+- Historical figures are illustrated interpretations, never a real
+  photo likeness; no living person's face.
+- The host can narrate over story scenes or step in for the
+  takeaways/close — pick one pattern per video and keep it.
 
 ## Scene prompt shape
 

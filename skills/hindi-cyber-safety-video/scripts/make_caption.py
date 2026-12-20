@@ -1,8 +1,21 @@
 #!/usr/bin/env python3
-"""Build a short caption + 3-rule pin comment for a Hindi safety video.
+"""Build a short caption + 3-point pin comment for an animated short video.
 
-Standard library only. Example:
-    python3 make_caption.py --topic "Fake Hotel Booking" \
+Works for any topic. Use --category scam for fraud/safety videos (adds
+the 1930 reporting line); --category general (default) for story,
+study, festival, motivation, news, history, science, comedy, etc.
+
+Standard library only. Examples:
+    python3 make_caption.py --category general \
+        --topic "Subah 4 Baje Uthna" \
+        --hook "Topper ka secret alarm nahi, routine hai." \
+        --rule "Sone ka time fix karo" \
+        --rule "Phone bed se door rakho" \
+        --rule "Uthte hi paani aur roshni" \
+        --hashtag Motivation --hashtag StudentLife
+
+    python3 make_caption.py --category scam \
+        --topic "Fake Hotel Booking" \
         --hook "Advance gaya, hotel hai hi nahi." \
         --rule "Official app se book karo" \
         --rule "Advance personal UPI par mat bhejo" \
@@ -29,7 +42,10 @@ def build_caption(args: argparse.Namespace) -> str:
         parts.append(sentence(args.lesson))
     if args.action:
         parts.append(sentence(args.action))
-    parts.append(REPORT_LINE)
+    if args.law:
+        parts.append(sentence(args.law))
+    if args.category == "scam":
+        parts.append(REPORT_LINE)
     caption = " ".join(parts)
     tags = []
     for tag in args.hashtag or []:
@@ -41,36 +57,48 @@ def build_caption(args: argparse.Namespace) -> str:
     return caption
 
 
-def build_pin(rules: list[str]) -> str:
-    numbered = " ".join(f"{i}. {sentence(rule)}" for i, rule in enumerate(rules, 1))
-    return f"{len(rules)} niyam: {numbered} {PIN_REPORT}"
+def build_pin(args: argparse.Namespace) -> str:
+    numbered = " ".join(
+        f"{i}. {sentence(rule)}" for i, rule in enumerate(args.rule, 1)
+    )
+    label = "niyam" if args.category == "scam" else "baatein"
+    pin = f"{len(args.rule)} {label}: {numbered}"
+    if args.category == "scam":
+        pin += f" {PIN_REPORT}"
+    return pin
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--topic", required=True, help="Video topic, e.g. 'Fake Hotel Booking'")
-    parser.add_argument("--hook", required=True, help="One-line hook: the loss first")
-    parser.add_argument("--lesson", default="", help="How the trick works, one line")
-    parser.add_argument("--action", default="", help="The one action that prevents it")
-    parser.add_argument("--law", default="", help="Optional law line, e.g. 'BNS 318(4): 7 saal tak jail'")
+    parser.add_argument("--category", choices=["general", "scam"],
+                        default="general",
+                        help="scam adds the 1930 reporting line; "
+                             "general (default) is for all other topics")
+    parser.add_argument("--topic", required=True,
+                        help="Video topic, e.g. 'Subah 4 Baje Uthna'")
+    parser.add_argument("--hook", required=True,
+                        help="One-line hook: question/moment/loss first")
+    parser.add_argument("--lesson", default="",
+                        help="Core idea / how it works, one line")
+    parser.add_argument("--action", default="",
+                        help="The one action or takeaway")
+    parser.add_argument("--law", default="",
+                        help="Optional law line (legal/scam topics), "
+                             "e.g. 'BNS 318(4): 7 saal tak jail'")
     parser.add_argument("--rule", action="append", required=True,
-                        help="One rule for the pin comment; repeat for each rule (3 recommended)")
+                        help="One takeaway for the pin comment; repeat "
+                             "for each point (3 recommended)")
     parser.add_argument("--hashtag", action="append", default=[],
                         help="Hashtag without '#'; repeat up to 3 times")
     args = parser.parse_args()
 
     if len(args.rule) != 3:
-        print(f"warning: {len(args.rule)} rules given; the format is built for 3",
-              file=sys.stderr)
-
-    caption = build_caption(args)
-    if args.law:
-        caption = caption.replace(REPORT_LINE, f"{sentence(args.law)} {REPORT_LINE}")
-    pin = build_pin(args.rule)
+        print(f"warning: {len(args.rule)} points given; the format is "
+              f"built for 3", file=sys.stderr)
 
     print(f"Topic: {args.topic}")
-    print(f"Caption: {caption}")
-    print(f"Pin: {pin}")
+    print(f"Caption: {build_caption(args)}")
+    print(f"Pin: {build_pin(args)}")
     return 0
 
 

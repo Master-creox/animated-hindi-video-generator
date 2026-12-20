@@ -1,31 +1,54 @@
 # hindi-cyber-safety-video-skill
 
-An agent skill that turns one cyber-scam topic into a ready-to-post Hindi
-cyber-safety short video: fact-checked script, scene images, voiceover,
-vertical 1080×1920 assembly, caption, and pin comment.
+An agent skill that turns **any topic** into a ready-to-post animated
+short video: fact-checked script, flat 2D cartoonish moving clips,
+voiceover, vertical 1080×1920 assembly, caption, and pin comment.
 
-Built from a real, running workflow — 160+ Hindi safety-tip videos published
-for an Indian audience — and packaged so any coding agent can repeat it.
+Story, study/education, festival, motivation, news explainer, history,
+science, comedy — and cyber-safety/scam awareness as one category among
+many. Hindi/Hinglish by default, English when asked.
+
+Built from a real, running workflow — 160+ Hindi animated videos
+published for an Indian audience — and packaged so any coding agent can
+repeat it for any subject.
 
 ## Why
 
-Most people in India lose money to scams that follow a simple pattern:
-a fake link, a fake official, a small advance payment, then silence.
-Short Hindi videos that show the story, name the law, and give three clear
-rules reach people that English advisories never do. This skill makes
-producing those videos a repeatable loop instead of a one-off effort.
+A short animated story reaches people that text never does. The same
+loop that explains a scam in 60 seconds can teach a science concept,
+retell a history moment, celebrate a festival, or motivate a student —
+as long as the hook lands in 3 seconds, every beat is a scene, and the
+ending gives the viewer one clear takeaway. This skill makes producing
+those videos a repeatable loop instead of a one-off effort.
+
+## Topic categories
+
+| Category | Example | Structure |
+|----------|---------|-----------|
+| Story | A small-town boy's first train journey | Hook → story beats → twist → lesson |
+| Study / education | Photosynthesis in 60 seconds | Question → explanation → example → recap |
+| Festival | Why we light diyas on Diwali | Scene → origin story → meaning → wishes |
+| Motivation | Exam me fail, phir topper | Low point → struggle → turn → 3 habits |
+| News explainer | New rule explained simply | Headline → what changed → who is affected → what to do |
+| History | 16 December 1971 | Date hook → events → outcome → why it matters |
+| Science | Why is the sky blue? | Wonder hook → mechanism → everyday example |
+| Comedy | Hostel life problems | Setup → escalation → punchline |
+| Cyber-safety | Fake hotel booking scam | Loss hook → trick → law → 3 rules → 1930 |
+
+Per-category structures live in
+`skills/hindi-cyber-safety-video/references/topic-types.md`.
 
 ## What it does
 
 | Stage | Input | Output |
 |-------|-------|--------|
-| Topic | One scam theme | Duplicate check against past topics |
-| Fact check | Topic | Verified law, penalty, and reporting route |
-| Script | Verified facts | 45–65s Hindi (Roman/Hinglish) narration, ~180–220 words |
-| Scenes | Script beats | Animated flat 2D cartoonish moving clips (6×~10s, locked host character) when a generator is available; rich scene images as fallback, minimal short text overlay |
-| Voice | Script | Hindi voiceover audio |
-| Assemble | Images + audio | Vertical 1080×1920 MP4, images-heavy |
-| Caption + pin | Topic, hook, law | Short caption and 3-rule pin comment |
+| Topic | Any theme + category | Duplicate check against past topics |
+| Fact check | Topic | Verified facts; law/penalty/reporting only for legal or scam topics |
+| Script | Verified facts | 45–65s narration (Hindi Roman/Hinglish or English), ~180–220 words |
+| Scenes | Script beats | Animated flat 2D cartoonish **moving clips** (6×~10s, locked host + story characters) as the primary mode; rich scene images as fallback, minimal short text overlay |
+| Voice | Script | Voiceover audio in the chosen language |
+| Assemble | Clips/images + audio | Vertical 1080×1920 MP4, scenes dominate |
+| Caption + pin | Topic, hook, takeaway | Short caption and 3-point pin comment (1930 line only for scam topics) |
 | Verify | Finished MP4 | ffprobe check: duration, resolution, codec |
 
 ## Install
@@ -38,13 +61,16 @@ cp -R hindi-cyber-safety-video-skill/skills/hindi-cyber-safety-video <your-agent
 ```
 
 Requirements: Python 3.10+ (standard library only for the scripts),
-`ffmpeg` and `ffprobe` on PATH. Image and voice generation use whatever
-tools your agent already has — the skill defines the workflow, not a vendor.
+`ffmpeg` and `ffprobe` on PATH. Image, clip and voice generation use
+whatever tools your agent already has — the skill defines the workflow,
+not a vendor.
 
 ## Usage
 
 Ask your agent:
 
+> "Make a Hindi animated video about why the sky is blue."
+> "Make a motivation video for students before exams."
 > "Make a Hindi safety video about fake hotel booking scams."
 
 The agent follows `skills/hindi-cyber-safety-video/SKILL.md` end to end.
@@ -52,8 +78,21 @@ The agent follows `skills/hindi-cyber-safety-video/SKILL.md` end to end.
 The helper scripts also work standalone:
 
 ```bash
-# Caption + pin comment
+# Caption + pin — general topic (no reporting line)
 python3 skills/hindi-cyber-safety-video/scripts/make_caption.py \
+  --category general \
+  --topic "Subah 4 Baje Uthna" \
+  --hook "Topper ka secret alarm nahi, routine hai." \
+  --lesson "Roz ek hi time par uthne se dimaag khud fresh rehta hai." \
+  --action "Kal se sirf 30 minute pehle utho, phone door rakho." \
+  --rule "Sone ka time fix karo" \
+  --rule "Phone bed se door rakho" \
+  --rule "Uthte hi paani aur roshni" \
+  --hashtag Motivation --hashtag StudentLife
+
+# Caption + pin — scam topic (adds the 1930 reporting line)
+python3 skills/hindi-cyber-safety-video/scripts/make_caption.py \
+  --category scam \
   --topic "Fake Hotel Booking" \
   --hook "New Year hotel aadhe daam me mila, advance gaya, hotel hai hi nahi." \
   --rule "Official app/website se book karo, ad wale link se nahi" \
@@ -61,7 +100,7 @@ python3 skills/hindi-cyber-safety-video/scripts/make_caption.py \
   --rule "Hadd se sasta daam + jaldi ka pressure = khatra" \
   --hashtag FakeHotelBooking --hashtag CyberSafety
 
-# Assemble moving clips + voiceover into a vertical MP4
+# Assemble moving clips + voiceover into a vertical MP4 (primary mode)
 python3 skills/hindi-cyber-safety-video/scripts/assemble_clips.py \
   --clips clips/ --audio voice.mp3 --output video.mp4
 
@@ -73,28 +112,37 @@ python3 skills/hindi-cyber-safety-video/scripts/assemble_slides.py \
 python3 skills/hindi-cyber-safety-video/scripts/check_video.py video.mp4
 ```
 
-## Example
+## Examples
 
-See `examples/sample-script.md` and `examples/sample-caption.md` for a
-complete worked example (fake hotel booking scam).
+- `examples/sample-script.md` + `examples/sample-caption.md` — cyber-safety
+  worked example (fake hotel booking scam).
+- `examples/sample-motivation.md` — non-cyber worked example
+  (student motivation: subah jaldi uthna), script + caption + pin.
+
+## Optional law module
+
+`references/laws-india.md` (IT Act, BNS, DPDP, POCSO, Copyright,
+IT/E-Commerce Rules, NCSP) is an **optional module** — used only when
+the topic is legal, scam, or safety related. Other categories never
+force a law beat or a reporting line into the video.
 
 ## Honest limits
 
-- The skill is a workflow, not a video model. Image/voice quality depends
-  on the tools your agent has access to.
-- Law and penalty figures must be re-verified for every video; this repo
-  does not ship a legal database.
-- Narration must be listened to by a human before upload. The verify step
-  checks the file, not the pronunciation.
+- The skill is a workflow, not a video model. Clip/image/voice quality
+  depends on the tools your agent has access to.
+- Facts, dates and law figures must be re-verified for every video;
+  this repo does not ship a fact or legal database.
+- Narration must be listened to by a human before upload. The verify
+  step checks the file, not the pronunciation.
 - One video at a time, reviewed by a person, beats bulk auto-posting.
   This skill deliberately has no auto-upload.
 
 ## Safety rules baked in
 
-- No real person's face by default; cartoon/illustrated host only.
-- No invented statistics, amounts, or case outcomes.
-- Every scam video ends with the reporting route: **1930** and
-  **cybercrime.gov.in** (India).
+- No real person's face by default; cartoon/illustrated characters only.
+- No invented statistics, amounts, dates, or case outcomes.
+- Scam/safety videos end with the reporting route: **1930** and
+  **cybercrime.gov.in** (India). Other topics do not carry it.
 - Awareness and protection only — never instructions to commit fraud.
 
 ## License

@@ -1,8 +1,10 @@
 # Moving video workflow
 
-Two visual modes, same script/voice/caption pipeline:
+Animated moving video is the primary mode for **every topic** — story,
+study, festival, motivation, news, history, science, comedy, and
+cyber-safety alike. Two visual modes, same script/voice/caption pipeline:
 
-1. **Moving** — generated scene clips (preferred when available).
+1. **Moving (primary)** — generated flat 2D cartoonish scene clips.
 2. **Images-heavy slides** — rich scene images per beat (fallback).
 
 Never promise moving clips before testing the generator once for that
@@ -12,17 +14,18 @@ don't retry in a loop and don't stall the video.
 
 ## Clip plan
 
-- **6 clips × ~10s** covers a 55–65s narration: hook, story x2, turn/law,
-  rules, close. Or **beat clips**: one short clip per script beat when
-  beats are uneven.
-- Rules/law boards often render text badly in video generation. A hybrid
-  is fine: moving story clips + clean still boards for rules/law.
-- Keep one consistent illustrated host: use the locked host blocks in
-  `character-sheet.md` (animated, flat 2D cartoonish; Host 1 black coat
-  + glasses, Host 2 curly hair neon studio), copied word for word into
-  every prompt. Text-only prompts — a photo reference pushes
-  photorealism and can pull in a real face, which is against the
-  format rules.
+- **6 clips × ~10s** covers a 55–65s narration: hook, story/explanation
+  x2, turn, takeaways, close. Or **beat clips**: one short clip per
+  script beat when beats are uneven.
+- Text-heavy boards (rules, dates, formulas, law) often render text
+  badly in video generation. A hybrid is fine: moving story clips +
+  clean still boards for those beats.
+- Keep characters consistent: use the locked host blocks and any
+  story-character blocks in `character-sheet.md` (animated, flat 2D
+  cartoonish; Host 1 black coat + glasses, Host 2 curly hair neon
+  studio), copied word for word into every prompt. Text-only prompts —
+  a photo reference pushes photorealism and can pull in a real face,
+  which is against the format rules.
 - Vertical 1080×1920. Minimal overlay text added at assembly, not baked
   into generation where it garbles.
 
@@ -59,5 +62,6 @@ python3 scripts/assemble_clips.py --clips clips/ --audio voice.mp3 --output vide
 ## Fallback rule
 
 Generator down/blocked → same script, scene images per beat,
-`assemble_slides.py`. The audience cares about the story and the rules;
-a clean images-heavy video today beats a moving video next week.
+`assemble_slides.py`. The audience cares about the story and the
+takeaway; a clean images-heavy video today beats a moving video
+next week.

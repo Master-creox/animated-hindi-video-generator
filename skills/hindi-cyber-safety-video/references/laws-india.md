@@ -1,4 +1,9 @@
-# Indian cyber laws — quick reference for scripts
+# Indian cyber laws — optional module for legal/scam topics
+
+**Optional module:** open this file only when the video's topic is
+legal, scam, or safety related. Story, study, festival, motivation,
+history, science, and comedy videos do not use it and never force a
+law beat or reporting line into the script.
 
 Figures below are the ones verified and used across a 160+ video Hindi
 safety series. **Re-verify against the bare Act (India Code) at build time**

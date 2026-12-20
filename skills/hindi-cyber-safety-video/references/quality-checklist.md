@@ -3,22 +3,26 @@
 Run before every delivery. Fix, don't ship, on any "no".
 
 ## Facts
-- [ ] Law section and penalty verified from a source, not memory
-- [ ] Dates, amounts, scheme rules checked; shared-reel claims corrected
-- [ ] No invented statistics or case outcomes
-- [ ] Reporting route present: 1930 + cybercrime.gov.in
+- [ ] Every claim verified from a source, not memory (dates, names, numbers)
+- [ ] Shared-reel claims corrected; legend labelled as legend, rumour never as news
+- [ ] No invented statistics, amounts, or case outcomes
+- [ ] Legal/scam topics only: law section + penalty verified, reporting
+      route present (1930 + cybercrime.gov.in). General topics: no law
+      beat, no reporting line forced in
 
 ## Script and voice
-- [ ] 45–65s, hook lands the loss in the first 3 seconds
-- [ ] 3 numbered rules, each an action
-- [ ] Legal terms explained in plain words
-- [ ] Exact series voice used (ID noted in project)
+- [ ] 45–65s, hook lands in the first 3 seconds
+- [ ] Category structure followed (`topic-types.md`)
+- [ ] 3 numbered takeaways, each an action or a fact to remember
+- [ ] Technical/legal terms explained in plain words
+- [ ] Exact series voice used (ID noted in project), correct language
 - [ ] Delivery message says narration is unlistened — listen before upload
 
 ## Visuals
-- [ ] Scene images on almost every beat; not text-board slides
+- [ ] Moving animated clips on almost every beat, or images fallback
+      stated plainly with the reason; not text-board slides
 - [ ] Overlay text short, large, complete, uncut
-- [ ] Host character consistent; no real face (unless user confirmed)
+- [ ] Host/story characters consistent; no real face (unless user confirmed)
 - [ ] No personal data, real logos misused, or victim identity on screen
 - [ ] Frames visually checked, not just file metadata
 
@@ -29,5 +33,5 @@ Run before every delivery. Fix, don't ship, on any "no".
 
 ## Handover
 - [ ] Order: video, caption, pin comment
-- [ ] Caption short, pin has 3 rules + 1930
+- [ ] Caption short; pin has 3 takeaways (+ 1930 only for scam topics)
 - [ ] One video at a time unless a bundle was asked for
