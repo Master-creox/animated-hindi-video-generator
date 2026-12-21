@@ -1,4 +1,4 @@
-# hindi-cyber-safety-video-skill
+# animated-hindi-video-generator
 
 An agent skill that turns **any topic** into a ready-to-post animated
 short video: fact-checked script, flat 2D cartoonish moving clips,
@@ -40,9 +40,9 @@ those videos a repeatable loop instead of a one-off effort.
 | Cyber-safety | Fake hotel booking scam | Loss hook → trick → law → 3 rules → 1930 |
 
 Per-category structures live in
-`skills/hindi-cyber-safety-video/references/topic-types.md`; per-field
+`skills/animated-hindi-video-generator/references/topic-types.md`; per-field
 knowledge guides live in
-`skills/hindi-cyber-safety-video/references/fields/` (index: `fields/README.md`).
+`skills/animated-hindi-video-generator/references/fields/` (index: `fields/README.md`).
 
 ## What it does
 
@@ -62,8 +62,8 @@ knowledge guides live in
 Copy the skill into your agent's skills directory:
 
 ```bash
-git clone https://github.com/Master-creox/hindi-cyber-safety-video-skill.git
-cp -R hindi-cyber-safety-video-skill/skills/hindi-cyber-safety-video <your-agent-skills-dir>/
+git clone https://github.com/Master-creox/animated-hindi-video-generator.git
+cp -R animated-hindi-video-generator/skills/animated-hindi-video-generator <your-agent-skills-dir>/
 ```
 
 Requirements: Python 3.10+ (standard library only for the scripts),
@@ -79,13 +79,13 @@ Ask your agent:
 > "Make a motivation video for students before exams."
 > "Make a Hindi safety video about fake hotel booking scams."
 
-The agent follows `skills/hindi-cyber-safety-video/SKILL.md` end to end.
+The agent follows `skills/animated-hindi-video-generator/SKILL.md` end to end.
 
 The helper scripts also work standalone:
 
 ```bash
 # Caption + pin — general topic (no reporting line)
-python3 skills/hindi-cyber-safety-video/scripts/make_caption.py \
+python3 skills/animated-hindi-video-generator/scripts/make_caption.py \
   --category general \
   --topic "Subah 4 Baje Uthna" \
   --hook "Topper ka secret alarm nahi, routine hai." \
@@ -97,7 +97,7 @@ python3 skills/hindi-cyber-safety-video/scripts/make_caption.py \
   --hashtag Motivation --hashtag StudentLife
 
 # Caption + pin — scam topic (adds the 1930 reporting line)
-python3 skills/hindi-cyber-safety-video/scripts/make_caption.py \
+python3 skills/animated-hindi-video-generator/scripts/make_caption.py \
   --category scam \
   --topic "Fake Hotel Booking" \
   --hook "New Year hotel aadhe daam me mila, advance gaya, hotel hai hi nahi." \
@@ -107,15 +107,15 @@ python3 skills/hindi-cyber-safety-video/scripts/make_caption.py \
   --hashtag FakeHotelBooking --hashtag CyberSafety
 
 # Assemble moving clips + voiceover into a vertical MP4 (primary mode)
-python3 skills/hindi-cyber-safety-video/scripts/assemble_clips.py \
+python3 skills/animated-hindi-video-generator/scripts/assemble_clips.py \
   --clips clips/ --audio voice.mp3 --output video.mp4
 
 # Or assemble scene images + voiceover (fallback mode)
-python3 skills/hindi-cyber-safety-video/scripts/assemble_slides.py \
+python3 skills/animated-hindi-video-generator/scripts/assemble_slides.py \
   --images scenes/ --audio voice.mp3 --output video.mp4
 
 # Verify the result
-python3 skills/hindi-cyber-safety-video/scripts/check_video.py video.mp4
+python3 skills/animated-hindi-video-generator/scripts/check_video.py video.mp4
 ```
 
 ## Examples
