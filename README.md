@@ -144,10 +144,28 @@ Output (`outputs/video/`): `video.mp4` (1080×1920), `poster.jpg`,
 contracts and fallback order: `docs/providers.md`. Keys are read from
 the environment only and never committed (`.env` is git-ignored).
 
-Honest limit: the offline demo is simple flat-shape animation with a
-template script and no voiceover. Full AI cartoon quality needs your
-own video/image provider key plus a TTS key — then the limits are
-yours, not any agent's.
+The offline renderer draws rich FB-style flat-2D cartoon scenes: a big
+expressive host (black coat, glasses) with per-beat poses, detailed
+props (bed, ringing alarm, phone, desk, calendar, stairs, wall clock,
+trophy), speech bubbles, big overlay text and progress dots — every
+beat moving, native 1080x1920.
+
+Free 2D character clips from Pixabay can be composited in at runtime
+with your own free API key, or from clips you download into
+`assets/local/` — stock files are never bundled in this repo (Pixabay
+license forbids standalone redistribution). See
+`docs/pixabay-characters.md`.
+
+Roleplay mode gives each character a distinct free voice (host /
+guest / villain) via edge-tts Hindi voices (no key) or offline Piper:
+`python -m generator --topic "Fake Bank Call" --roleplay`.
+See `docs/free-voices-roleplay.md`.
+
+Honest limit: the offline demo is drawn flat-2D animation with a
+template script, not AI cartoon footage; without a voice engine it
+uses a generated music bed (no voiceover), clearly labelled. Full AI
+cartoon quality needs your own video/image provider key — then the
+limits are yours, not any agent's.
 
 ## Examples
 

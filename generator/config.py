@@ -39,6 +39,9 @@ class Config:
     tts_url: str = ""
     tts_key: str = ""
     tts_voice: str = "default"
+    # Pixabay free 2D character clips (runtime fetch, never bundled)
+    pixabay_key: str = ""
+    character_query: str = "2d character animation"
     timeout: int = 180
 
     @classmethod
@@ -56,6 +59,8 @@ class Config:
             tts_url=e("TTS_API_URL", "").rstrip("/"),
             tts_key=e("TTS_API_KEY", ""),
             tts_voice=e("TTS_API_VOICE", "default"),
+            pixabay_key=e("PIXABAY_API_KEY", ""),
+            character_query=e("CHARACTER_QUERY", "2d character animation"),
             timeout=int(e("GENERATOR_TIMEOUT", "180")),
         )
 
@@ -72,6 +77,10 @@ class Config:
         return bool(self.image_url)
 
     @property
+    def has_pixabay(self) -> bool:
+        return bool(self.pixabay_key)
+
+    @property
     def has_tts(self) -> bool:
         return bool(self.tts_url)
 
@@ -82,4 +91,5 @@ class Config:
             "video": self.has_video,
             "image": self.has_image,
             "tts": self.has_tts,
+            "pixabay": self.has_pixabay,
         }

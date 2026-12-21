@@ -10,7 +10,7 @@ import json
 import subprocess
 from pathlib import Path
 
-from . import providers, scenes, templates
+from . import pixabay, providers, scenes, templates, voices
 from .config import Config
 
 HOST_PROMPT = (
@@ -61,9 +61,28 @@ def _image_to_clip(image: Path, seconds: float, dest: Path) -> Path:
     return dest
 
 
+def _composite_character(scene_clip: Path, character: Path, seconds: float,
+                         start: float, dest: Path) -> Path:
+    """Overlay a character clip into the scene's framed panel."""
+    x0, y0, x1, y1 = scenes.PANEL
+    pw, ph = x1 - x0, y1 - y0
+    _run(["ffmpeg", "-y", "-i", str(scene_clip),
+          "-stream_loop", "-1", "-ss", str(start), "-i", str(character),
+          "-filter_complex",
+          f"[1:v]scale={pw}:{ph}:force_original_aspect_ratio=increase,"
+          f"crop={pw}:{ph},fps=30,trim=duration={seconds},"
+          f"setpts=PTS-STARTPTS[char];[0:v][char]overlay={x0}:{y0}",
+          "-t", str(seconds), "-an", "-c:v", "libx264",
+          "-pix_fmt", "yuv420p", "-preset", "veryfast", "-crf", "20",
+          str(dest)])
+    return dest
+
+
 def generate(topic: str, field: str = "general", mode: str = "moving",
              out_dir: str | Path = "outputs/video", demo: bool = False,
              beat_seconds: float = 5.0, cfg: Config | None = None,
+             character: str = "auto", roleplay: bool = False,
+             script_file: str | None = None, voice: str = "auto",
              log=print) -> dict:
     cfg = cfg or Config.from_env()
     out = Path(out_dir)
@@ -82,9 +101,63 @@ def generate(topic: str, field: str = "general", mode: str = "moving",
             script_source = "Master CreoX API brain"
         except providers.ProviderError as exc:
             log(f"brain failed, using template script: {exc}")
-    if beats is None:
+    if script_file:
+        beats = voices.parse_script(
+            Path(script_file).read_text(encoding="utf-8"))
+        script_source = f"dialogue script {script_file}"
+    elif roleplay:
+        beats = templates.roleplay_beats(topic)
+        script_source = "roleplay template (host/guest/villain)"
+    elif beats is None:
         beats = templates.make_beats(topic, field)
     log(f"script: {len(beats)} beats from {script_source}")
+
+    # 1a) Free per-character voices (roleplay) ---------------------------
+    durations = [beat_seconds] * len(beats)
+    voice_parts: list[Path] = []
+    voice_source = None
+    want_voice = voice != "none" and (roleplay or script_file
+                                      or voice in ("edge", "piper"))
+    if want_voice:
+        try:
+            engines = set()
+            for i, beat in enumerate(beats):
+                part = work / f"voice_{i:02d}.mp3"
+                engines.add(voices.synth(
+                    beat["narration"], beat.get("speaker", "host"),
+                    part, engine=voice))
+                voice_parts.append(part)
+                probe = subprocess.run(
+                    ["ffprobe", "-v", "error", "-show_entries",
+                     "format=duration", "-of", "csv=p=0", str(part)],
+                    capture_output=True, text=True)
+                aud = float(probe.stdout.strip() or beat_seconds)
+                durations[i] = max(3.2, aud + 0.55)
+            voice_source = " + ".join(sorted(engines)) + " (per-character)"
+            log(f"voices: {voice_source}")
+        except voices.VoiceError as exc:
+            log(f"free voices unavailable ({exc}); fallback audio")
+            voice_parts = []
+            durations = [beat_seconds] * len(beats)
+
+    # 1b) Character clip source (Pixabay runtime fetch / local / drawn) --
+    character_clips: list[Path] = []
+    character_credit = None
+    character_source = "built-in drawn host"
+    if character in ("auto", "local"):
+        character_clips = pixabay.local_assets()
+        if character_clips:
+            character_source = f"local assets ({len(character_clips)} clips)"
+    if not character_clips and character in ("auto", "pixabay") \
+            and not demo and cfg.has_pixabay:
+        try:
+            clip, character_credit = pixabay.fetch_character(
+                cfg.pixabay_key, cfg.character_query)
+            character_clips = [clip]
+            character_source = "Pixabay (runtime fetch, user key)"
+        except pixabay.PixabayError as exc:
+            log(f"pixabay failed ({exc}); built-in drawn host")
+    log(f"character: {character_source}")
 
     # 2) Scenes (every beat moving) ---------------------------------------
     clips: list[Path] = []
@@ -94,7 +167,7 @@ def generate(topic: str, field: str = "general", mode: str = "moving",
         done = False
         if not demo and mode == "moving" and cfg.has_video:
             try:
-                providers.video_clip(cfg, prompt, beat_seconds, dest)
+                providers.video_clip(cfg, prompt, durations[i], dest)
                 done = True
                 log(f"beat {i}: video provider clip")
             except providers.ProviderError as exc:
@@ -103,22 +176,43 @@ def generate(topic: str, field: str = "general", mode: str = "moving",
             try:
                 img = work / f"beat_{i:02d}.jpg"
                 providers.image_scene(cfg, prompt, img)
-                _image_to_clip(img, beat_seconds, dest)
+                _image_to_clip(img, durations[i], dest)
                 done = True
                 log(f"beat {i}: image provider + zoom")
             except (providers.ProviderError, RuntimeError) as exc:
                 log(f"beat {i}: image provider failed ({exc}); local scene")
         if not done:
-            scenes.render_beat_clip(beat, topic, i, len(beats),
-                                    beat_seconds, dest)
-            log(f"beat {i}: local animated scene")
+            if character_clips:
+                raw = work / f"beat_{i:02d}_scene.mp4"
+                scenes.render_beat_clip(beat, topic, i, len(beats),
+                                        durations[i], raw,
+                                        character_panel=True)
+                _composite_character(
+                    raw, character_clips[i % len(character_clips)],
+                    durations[i], start=sum(durations[:i]), dest=dest)
+                log(f"beat {i}: scene + character clip panel")
+            else:
+                scenes.render_beat_clip(beat, topic, i, len(beats),
+                                        durations[i], dest)
+                log(f"beat {i}: local animated scene")
         clips.append(dest)
 
     # 3) Voice / audio ------------------------------------------------------
-    total_seconds = beat_seconds * len(beats)
+    total_seconds = sum(durations)
     audio = work / "audio.m4a"
-    voice_source = "generated music bed (demo, no voiceover)"
-    if not demo and cfg.has_tts:
+    if voice_parts:
+        padded = []
+        for i, part in enumerate(voice_parts):
+            pad = work / f"voice_pad_{i:02d}.m4a"
+            _run(["ffmpeg", "-y", "-i", str(part), "-af",
+                  f"apad,atrim=0:{durations[i]}", "-c:a", "aac", str(pad)])
+            padded.append(pad)
+        listing = work / "voice_concat.txt"
+        listing.write_text("".join(f"file '{q.resolve()}'\n" for q in padded),
+                           encoding="utf-8")
+        _run(["ffmpeg", "-y", "-f", "concat", "-safe", "0",
+              "-i", str(listing), "-c:a", "aac", str(audio)])
+    elif not demo and cfg.has_tts:
         try:
             parts = []
             for i, beat in enumerate(beats):
@@ -134,8 +228,10 @@ def generate(topic: str, field: str = "general", mode: str = "moving",
             voice_source = "TTS provider (user key)"
         except (providers.ProviderError, RuntimeError) as exc:
             log(f"TTS failed ({exc}); music bed instead")
+            voice_source = "generated music bed (demo, no voiceover)"
             _music_bed(total_seconds, audio)
-    else:
+    elif not voice_parts:
+        voice_source = "generated music bed (demo, no voiceover)"
         _music_bed(total_seconds, audio)
     log(f"audio: {voice_source}")
 
@@ -155,6 +251,8 @@ def generate(topic: str, field: str = "general", mode: str = "moving",
         "demo": bool(demo or not any(providers_used.values())),
         "script_source": script_source, "voice_source": voice_source,
         "providers_configured": providers_used,
+        "character_source": character_source,
+        "character_credit": character_credit,
         "beats": len(beats), "beat_seconds": beat_seconds,
         "video": str(video), "poster": str(poster),
         "caption": caption, "pin": pin,

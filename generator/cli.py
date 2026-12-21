@@ -25,7 +25,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--demo", action="store_true",
                         help="force offline demo even if keys are set")
     parser.add_argument("--beat-seconds", type=float, default=5.0)
+    parser.add_argument("--character", default="auto",
+                        choices=["auto", "pixabay", "local", "none"],
+                        help="2D character clip source (docs/pixabay-characters.md)")
     parser.add_argument("--env", default=".env", help=".env file path")
+    parser.add_argument("--roleplay", action="store_true",
+                        help="host/guest/villain dialogue with per-character voices")
+    parser.add_argument("--script", default=None,
+                        help="dialogue script file ([Overlay] SPEAKER: line)")
+    parser.add_argument("--voice", default="auto",
+                        choices=["auto", "edge", "piper", "none"],
+                        help="free voice engine (docs/free-voices-roleplay.md)")
     args = parser.parse_args(argv)
 
     for tool in ("ffmpeg", "ffprobe"):
@@ -38,7 +48,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         meta = generate(args.topic, field=args.field, mode=args.mode,
                         out_dir=args.out, demo=args.demo,
-                        beat_seconds=args.beat_seconds, cfg=cfg)
+                        beat_seconds=args.beat_seconds, cfg=cfg,
+                        character=args.character, roleplay=args.roleplay,
+                        script_file=args.script, voice=args.voice)
     except Exception as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

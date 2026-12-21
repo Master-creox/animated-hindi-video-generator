@@ -62,8 +62,8 @@ _T = {
     ),
 }
 
-_OVERLAYS = ["Hook", "Problem", "Point 1", "Point 2", "Point 3",
-             "Example", "Lesson", "Follow Karo"]
+_OVERLAYS = ["Dhyaan Do!", "Problem Kya Hai?", "Pehla Niyam", "Dusra Niyam",
+             "Teesra Niyam", "Example Dekho", "Asli Baat", "Follow Karo"]
 
 
 def make_beats(topic: str, field: str = "general") -> list[dict]:
@@ -91,3 +91,21 @@ def caption_and_pin(topic: str, field: str, beats: list[dict]) -> tuple[str, str
     if field == "cyber-safety":
         pin += "\nPaisa gaya ho to 1930 / cybercrime.gov.in par report karo."
     return caption, pin
+
+
+def roleplay_beats(topic: str = "Fake Bank Call") -> list[dict]:
+    """Dialogue roleplay: scam caller (villain) vs host, guest reacts."""
+    lines = [
+        ("host", "Dhyaan Do!", "Hi, main Aakash, aapka dost. Aaj ek asli jaisi fake call suno."),
+        ("villain", "Fake Call Aayi", "Main bank se bol raha hun. Aapka account band hone wala hai!"),
+        ("guest", "Ghabrahat", "Arre, account band? Ab kya karun, jaldi batao!"),
+        ("villain", "OTP Maanga", "Bas apne phone par aaya OTP bata do, account bach jayega."),
+        ("host", "Ruko!", "Ruko! Yahi thag ki chaal hai — jaldi aur darr."),
+        ("host", "Pehla Niyam", "Bank kabhi OTP, PIN ya password phone par nahi maangta."),
+        ("guest", "Samajh Gaya", "Matlab call kaat kar khud bank ki asli app kholun?"),
+        ("host", "Follow Karo", "Bilkul. Aisi aur videos ke liye follow kar lo."),
+    ]
+    scenes = ["sunrise", "problem", "point", "point", "point",
+              "example", "lesson", "end"]
+    return [{"overlay": o, "narration": n, "speaker": s, "scene": sc}
+            for (s, o, n), sc in zip(lines, scenes)]
