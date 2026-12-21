@@ -66,3 +66,17 @@ python3 scripts/make_caption.py --category scam \
   --rule "Hadd se sasta daam + jaldi ka pressure = khatra" \
   --hashtag FakeHotelBooking --hashtag NewYearScam --hashtag CyberSafety
 ```
+
+## First comment shape
+
+One genuine question viewers can answer from their own experience,
+plus a soft support line. No engagement bait, no begging, no fake
+promises.
+
+```
+<Question about viewer's experience?> Comment me batao.
+Like, Comment and Support karna mat bhoolna.
+```
+
+Scam topics may add the reporting route once more; general topics
+never carry 1930.

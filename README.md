@@ -4,9 +4,13 @@ An agent skill that turns **any topic** into a ready-to-post animated
 short video: fact-checked script, flat 2D cartoonish moving clips,
 voiceover, vertical 1080×1920 assembly, caption, and pin comment.
 
-Story, study/education, festival, motivation, news explainer, history,
-science, comedy — and cyber-safety/scam awareness as one category among
-many. Hindi/Hinglish by default, English when asked.
+Every field has its own knowledge guide: cyber-security, Indian laws
+(optional module), programming, AI/ML, study/education, science,
+history, festival/culture, motivation/life, news explainer,
+business/money basics, health/fitness (general), sports, and
+comedy/story — each with topic ideas, fact-check approach, script
+angles, visual scene ideas, and common mistakes. Hindi/Hinglish by
+default, English when asked.
 
 Built from a real, running workflow — 160+ Hindi animated videos
 published for an Indian audience — and packaged so any coding agent can
@@ -36,7 +40,9 @@ those videos a repeatable loop instead of a one-off effort.
 | Cyber-safety | Fake hotel booking scam | Loss hook → trick → law → 3 rules → 1930 |
 
 Per-category structures live in
-`skills/hindi-cyber-safety-video/references/topic-types.md`.
+`skills/hindi-cyber-safety-video/references/topic-types.md`; per-field
+knowledge guides live in
+`skills/hindi-cyber-safety-video/references/fields/` (index: `fields/README.md`).
 
 ## What it does
 
@@ -48,7 +54,7 @@ Per-category structures live in
 | Scenes | Script beats | Animated flat 2D cartoonish **moving clips** (6×~10s, locked host + story characters) as the primary mode; rich scene images as fallback, minimal short text overlay |
 | Voice | Script | Voiceover audio in the chosen language |
 | Assemble | Clips/images + audio | Vertical 1080×1920 MP4, scenes dominate |
-| Caption + pin | Topic, hook, takeaway | Short caption and 3-point pin comment (1930 line only for scam topics) |
+| Poster + caption + pin + first comment | Topic, hook, takeaway | 1080x1350 poster, short caption, 3-point pin (1930 only for scam), first comment with a viewer question |
 | Verify | Finished MP4 | ffprobe check: duration, resolution, codec |
 
 ## Install
@@ -131,7 +137,9 @@ force a law beat or a reporting line into the video.
 - The skill is a workflow, not a video model. Clip/image/voice quality
   depends on the tools your agent has access to.
 - Facts, dates and law figures must be re-verified for every video;
-  this repo does not ship a fact or legal database.
+  field guides tell the agent how to research, they are not a live
+  fact/legal/medical/financial database. Health content is general
+  wellness only; money content is general education only.
 - Narration must be listened to by a human before upload. The verify
   step checks the file, not the pronunciation.
 - One video at a time, reviewed by a person, beats bulk auto-posting.

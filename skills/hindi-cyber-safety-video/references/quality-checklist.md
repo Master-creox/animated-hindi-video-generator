@@ -3,6 +3,7 @@
 Run before every delivery. Fix, don't ship, on any "no".
 
 ## Facts
+- [ ] Field guide opened (`fields/`); its fact-check approach followed
 - [ ] Every claim verified from a source, not memory (dates, names, numbers)
 - [ ] Shared-reel claims corrected; legend labelled as legend, rumour never as news
 - [ ] No invented statistics, amounts, or case outcomes
@@ -32,6 +33,8 @@ Run before every delivery. Fix, don't ship, on any "no".
 - [ ] New filename for every new version (never overwrite a delivered file)
 
 ## Handover
-- [ ] Order: video, caption, pin comment
+- [ ] Order: video, poster, caption, pin comment, first comment
+- [ ] Poster 1080x1350, title spelling checked, no fake claim/amount
 - [ ] Caption short; pin has 3 takeaways (+ 1930 only for scam topics)
+- [ ] First comment = one genuine viewer question, no engagement bait
 - [ ] One video at a time unless a bundle was asked for

@@ -1,7 +1,7 @@
 ---
 name: hindi-cyber-safety-video
-description: Make an animated flat 2D cartoonish short video on ANY topic — story, study/education, festival, motivation, news explainer, history, science, comedy, or cyber-safety/scam awareness — with fact check, 45-65s script (Hindi Roman/Hinglish or English), moving clips (scene images as fallback), voiceover, vertical 1080x1920 assembly, short caption and 3-point pin comment, with ffprobe verification. Use when the user asks for an animated/cartoon short video, reel, explainer, story video, motivational or educational video, or a scam-awareness/safety-tip video, in Hindi, Hinglish, or English.
-version: 2.0.0
+description: Make an animated flat 2D cartoonish short video on ANY field — cyber-security, Indian laws, programming, AI/ML, study/education, science, history, festival/culture, motivation/life, news explainer, business/money basics, health/fitness (general), sports, comedy/story — with field guide, research/fact check, 45-65s script (Hindi Roman/Hinglish or English), moving clips (scene images as fallback), voiceover, poster, vertical 1080x1920 assembly, short caption, 3-point pin and first comment, with ffprobe verification. Use when the user asks for an animated/cartoon short video, reel, explainer, story, motivational, educational, or scam-awareness video in Hindi, Hinglish, or English.
+version: 3.0.0
 ---
 
 # hindi-cyber-safety-video
@@ -9,19 +9,27 @@ version: 2.0.0
 Any topic in, one ready-to-post animated video out. The loop:
 
 ```
-topic + category -> duplicate check -> fact check -> script
+topic -> field selection (references/fields/) -> duplicate check
+  -> research/fact check (field guide sources) -> script
   -> moving clips (images fallback) -> voice -> assemble
-  -> caption + pin -> verify -> hand over
+  -> poster + caption + pin + first comment -> verify -> hand over
 ```
 
 Deliver **one video at a time**. The human uploads it; never auto-post.
 
-## 1. Topic, category and duplicate check
+## 1. Topic, field selection and duplicate check
 
-- Take the theme the user gives and pick its category from
-  `references/topic-types.md`: story, study/education, festival,
-  motivation, news explainer, history, science, comedy, or
-  cyber-safety. The category decides the script structure.
+- Take the theme the user gives and pick its **field** from
+  `references/fields/README.md` — cyber-security, programming, ai-ml,
+  study-education, science, history, festival-culture, motivation-life,
+  news-explainer, business-money, health-fitness, sports,
+  comedy-story — and open that field guide. Indian laws
+  (`references/laws-india.md`) are the optional module paired with
+  legal/scam topics. Mixed topics: primary field decides structure,
+  secondary field contributes its fact-check rules.
+- Pick the script category from `references/topic-types.md`; the field
+  guide adds topic ideas, sources, angles, visuals, and mistakes to
+  avoid for that field.
 - Language: Hindi narration in Roman script (Hinglish) by default;
   full English when the user asks or the audience is English.
 - If they share a reel/post, use the theme only — build an original
@@ -31,9 +39,10 @@ Deliver **one video at a time**. The human uploads it; never auto-post.
 - Prefer timely topics (festivals, exam season, a current news hook)
   when the user has no specific theme.
 
-## 2. Fact check — before scripting
+## 2. Research / fact check — before scripting
 
-Verify, from a reliable source, every claim the script will make:
+Follow the field guide's fact-check approach (primary/official sources
+first). Verify, from a reliable source, every claim the script will make:
 dates, names, numbers, how a process works, what a rule actually says.
 No invented statistics, amounts, dates, or outcomes — illustrative
 story details must read as a story, not a news claim. If a shared
@@ -115,7 +124,14 @@ python3 scripts/assemble_slides.py --images scenes/ --audio voice.mp3 --output v
 - Duration target 45–65s. If narration runs long, tighten the script;
   don't just speed the voice up.
 
-## 7. Caption and pin
+## 7. Poster, caption, pin and first comment
+
+- **Poster:** one 1080x1350 image in the video's cartoon style — big
+  readable title (audience script), host/story character, one scene
+  element from the hook. No real face unless user confirmed, no fake
+  claims or amounts on the poster. Check spelling visually.
+- **First comment:** one ready-to-paste comment that starts discussion
+  (a genuine question to viewers) — no engagement bait, no begging.
 
 ```bash
 # General topic:
@@ -128,7 +144,8 @@ python3 scripts/make_caption.py --category scam --topic "..." \
 
 Rules in `references/caption-pin.md`: short caption (hook + one lesson
 + one action + 2–3 hashtags; reporting route only for scam topics),
-pin comment with the numbered 3 takeaways.
+pin comment with the numbered 3 takeaways, first comment with one
+genuine viewer question.
 
 ## 8. Verify and hand over
 
@@ -138,8 +155,9 @@ python3 scripts/check_video.py video.mp4
 
 Confirm duration, 1080×1920, codec. Walk
 `references/quality-checklist.md`. Hand over in this order: video,
-caption, pin comment — plus the listen-before-upload warning. One
-video per delivery unless the user asks for a bundle.
+poster, caption, pin comment, first comment — plus the
+listen-before-upload warning. One video per delivery unless the user
+asks for a bundle.
 
 ## Safety rules (non-negotiable)
 
@@ -153,3 +171,8 @@ video per delivery unless the user asks for a bundle.
   rumour as confirmed news; date every claim that can go stale.
 - No engagement bait, no fake promises (free money, guaranteed
   followers, guaranteed results).
+- Field limits: health = general wellness only, no medical advice;
+  money = general education, no investment tips or return promises;
+  sports = no betting promotion; programming code must be run/tested
+  before it is shown. This skill is a workflow with field guides, not
+  a live knowledge database — research every video fresh.
