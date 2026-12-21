@@ -118,6 +118,37 @@ python3 skills/animated-hindi-video-generator/scripts/assemble_slides.py \
 python3 skills/animated-hindi-video-generator/scripts/check_video.py video.mp4
 ```
 
+## Standalone generator (no agent, your keys, your limits)
+
+The `generator/` package runs the whole pipeline by itself — no AI
+agent and no agent quota involved:
+
+```bash
+pip install -r requirements.txt          # Pillow; ffmpeg/ffprobe on PATH
+
+# Offline demo — no keys at all: template script, locally rendered
+# animated scenes (every beat moving), generated music bed
+python3 -m generator --topic "Subah jaldi uthna" \
+  --field motivation --mode moving --demo
+
+# Your providers — copy .env.example to .env and add YOUR keys:
+#   MASTER_CREOX_API_URL / MASTER_CREOX_API_KEY  script brain
+#   VIDEO_API_URL / VIDEO_API_KEY                moving clips
+#   IMAGE_API_URL / IMAGE_API_KEY                scene images (+zoom)
+#   TTS_API_URL / TTS_API_KEY                    Hindi voiceover
+python3 -m generator --topic "Subah jaldi uthna" --field motivation
+```
+
+Output (`outputs/video/`): `video.mp4` (1080×1920), `poster.jpg`,
+`caption.txt`, `pin.txt`, `script.md`, `result.json`. Provider HTTP
+contracts and fallback order: `docs/providers.md`. Keys are read from
+the environment only and never committed (`.env` is git-ignored).
+
+Honest limit: the offline demo is simple flat-shape animation with a
+template script and no voiceover. Full AI cartoon quality needs your
+own video/image provider key plus a TTS key — then the limits are
+yours, not any agent's.
+
 ## Examples
 
 - `examples/sample-script.md` + `examples/sample-caption.md` — cyber-safety
