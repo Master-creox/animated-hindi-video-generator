@@ -13,11 +13,11 @@ from pathlib import Path
 from . import pixabay, providers, scenes, templates, voices
 from .config import Config
 
-HOST_PROMPT = (
-    "Flat 2D cartoon animation, vertical 9:16, young college student host "
-    "in a plain black coat with gold trim, glasses, clean-shaven, "
-    "consistent character in every scene. Scene: "
-)
+def _cast_prompt(cast: str) -> str:
+    """Provider-mode character prompt for the selected cast."""
+    who = scenes.CASTS.get(cast, scenes.CASTS["fb-host1"])["prompt"]
+    return ("Flat 2D cartoon animation, vertical 9:16, " + who +
+            ", consistent character in every scene. Scene: ")
 
 
 def _run(cmd: list[str]) -> None:
@@ -83,8 +83,10 @@ def generate(topic: str, field: str = "general", mode: str = "moving",
              beat_seconds: float = 5.0, cfg: Config | None = None,
              character: str = "auto", roleplay: bool = False,
              script_file: str | None = None, voice: str = "auto",
+             cast: str = "fb-host1",
              log=print) -> dict:
     cfg = cfg or Config.from_env()
+    cast = cast if cast in scenes.CASTS else "fb-host1"
     out = Path(out_dir)
     work = out / "work"
     work.mkdir(parents=True, exist_ok=True)
@@ -143,7 +145,7 @@ def generate(topic: str, field: str = "general", mode: str = "moving",
     # 1b) Character clip source (Pixabay runtime fetch / local / drawn) --
     character_clips: list[Path] = []
     character_credit = None
-    character_source = "built-in drawn host"
+    character_source = f"built-in cast {cast} ({scenes.CASTS[cast]['label']})"
     if character in ("auto", "local"):
         character_clips = pixabay.local_assets()
         if character_clips:
@@ -156,14 +158,15 @@ def generate(topic: str, field: str = "general", mode: str = "moving",
             character_clips = [clip]
             character_source = "Pixabay (runtime fetch, user key)"
         except pixabay.PixabayError as exc:
-            log(f"pixabay failed ({exc}); built-in drawn host")
-    log(f"character: {character_source}")
+            log(f"pixabay failed ({exc}); built-in cast {cast}")
+    log(f"cast: {cast} | character clips: {character_source}")
 
     # 2) Scenes (every beat moving) ---------------------------------------
     clips: list[Path] = []
     for i, beat in enumerate(beats):
         dest = work / f"beat_{i:02d}.mp4"
-        prompt = HOST_PROMPT + f"{beat['overlay']}. {beat['narration']}"
+        prompt = _cast_prompt(scenes.resolve_cast(beat, cast)) + \
+            f"{beat['overlay']}. {beat['narration']}"
         done = False
         if not demo and mode == "moving" and cfg.has_video:
             try:
@@ -186,14 +189,14 @@ def generate(topic: str, field: str = "general", mode: str = "moving",
                 raw = work / f"beat_{i:02d}_scene.mp4"
                 scenes.render_beat_clip(beat, topic, i, len(beats),
                                         durations[i], raw,
-                                        character_panel=True)
+                                        character_panel=True, cast=cast)
                 _composite_character(
                     raw, character_clips[i % len(character_clips)],
                     durations[i], start=sum(durations[:i]), dest=dest)
                 log(f"beat {i}: scene + character clip panel")
             else:
                 scenes.render_beat_clip(beat, topic, i, len(beats),
-                                        durations[i], dest)
+                                        durations[i], dest, cast=cast)
                 log(f"beat {i}: local animated scene")
         clips.append(dest)
 
@@ -238,7 +241,8 @@ def generate(topic: str, field: str = "general", mode: str = "moving",
     # 4) Assemble + text pack ----------------------------------------------
     video = _concat_with_audio(clips, audio, out / "video.mp4", work)
     caption, pin = templates.caption_and_pin(topic, field, beats)
-    poster = scenes.make_poster(topic, beats[0], out / "poster.jpg")
+    poster = scenes.make_poster(topic, beats[0], out / "poster.jpg",
+                                cast=cast)
     (out / "caption.txt").write_text(caption + "\n", encoding="utf-8")
     (out / "pin.txt").write_text(pin + "\n", encoding="utf-8")
     (out / "script.md").write_text(
@@ -251,6 +255,7 @@ def generate(topic: str, field: str = "general", mode: str = "moving",
         "demo": bool(demo or not any(providers_used.values())),
         "script_source": script_source, "voice_source": voice_source,
         "providers_configured": providers_used,
+        "cast": cast,
         "character_source": character_source,
         "character_credit": character_credit,
         "beats": len(beats), "beat_seconds": beat_seconds,

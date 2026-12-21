@@ -40,3 +40,10 @@ NARRATOR. Bina tag wali line host bolega.
 
 Koi voice engine na mile to video demo music bed ke saath banta hai aur
 result me saaf likha aata hai — jhoothi voice kabhi nahi.
+
+## Screen par kaun dikhega (cast)
+
+Roleplay me bolne wala character screen par dikhta hai, naam chip ke
+saath: HOST beats par selected host (`--cast fb-host1` default ya
+`fb-host2` / `host1` / `host2`), GUEST beat par guest (kurta +
+dupatta), VILLAIN beat par dark-hood villain.

@@ -8,6 +8,7 @@ import sys
 
 from .config import Config
 from .pipeline import generate
+from .scenes import CAST_NAMES
 from .templates import FIELDS
 
 
@@ -25,9 +26,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--demo", action="store_true",
                         help="force offline demo even if keys are set")
     parser.add_argument("--beat-seconds", type=float, default=5.0)
+    parser.add_argument("--cast", default="fb-host1", choices=CAST_NAMES,
+                        help="drawn/FB character: fb-host1 (default, "
+                             "bundled cartoon black coat + glasses), "
+                             "fb-host2 (bundled curly neon hoodie), "
+                             "host1/host2 (drawn), guest, villain; "
+                             "roleplay shows the speaker")
     parser.add_argument("--character", default="auto",
-                        choices=["auto", "pixabay", "local", "none"],
-                        help="2D character clip source (docs/pixabay-characters.md)")
+                        choices=["auto", "pixabay", "local", "none"]
+                        + CAST_NAMES,
+                        help="2D character clip source (docs/pixabay-"
+                             "characters.md); a cast name here is an "
+                             "alias for --cast")
     parser.add_argument("--env", default=".env", help=".env file path")
     parser.add_argument("--roleplay", action="store_true",
                         help="host/guest/villain dialogue with per-character voices")
@@ -42,6 +52,8 @@ def main(argv: list[str] | None = None) -> int:
         if not shutil.which(tool):
             print(f"error: {tool} not found on PATH", file=sys.stderr)
             return 2
+    if args.character in CAST_NAMES:  # --character host2 alias
+        args.cast, args.character = args.character, "none"
     cfg = Config.from_env(args.env)
     print(f"providers configured: {cfg.summary()}"
           f"{' (demo forced)' if args.demo else ''}")
@@ -50,7 +62,8 @@ def main(argv: list[str] | None = None) -> int:
                         out_dir=args.out, demo=args.demo,
                         beat_seconds=args.beat_seconds, cfg=cfg,
                         character=args.character, roleplay=args.roleplay,
-                        script_file=args.script, voice=args.voice)
+                        script_file=args.script, voice=args.voice,
+                        cast=args.cast)
     except Exception as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

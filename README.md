@@ -144,11 +144,28 @@ Output (`outputs/video/`): `video.mp4` (1080×1920), `poster.jpg`,
 contracts and fallback order: `docs/providers.md`. Keys are read from
 the environment only and never committed (`.env` is git-ignored).
 
-The offline renderer draws rich FB-style flat-2D cartoon scenes: a big
-expressive host (black coat, glasses) with per-beat poses, detailed
-props (bed, ringing alarm, phone, desk, calendar, stairs, wall clock,
-trophy), speech bubbles, big overlay text and progress dots — every
-beat moving, native 1080x1920.
+The offline renderer draws rich FB-style flat-2D cartoon scenes with
+detailed props (bed, ringing alarm, phone, desk, calendar, stairs,
+wall clock, trophy), speech bubbles, big overlay text and progress
+dots — every beat moving, native 1080x1920.
+
+Character selection with `--cast`:
+
+```bash
+python3 -m generator --topic "Subah jaldi uthna" --field motivation --demo
+# default cast fb-host1: bundled cartoon host (black coat + glasses)
+python3 -m generator --topic "Subah jaldi uthna" --field motivation \
+  --demo --cast fb-host2   # bundled curly-hair neon-hoodie host
+python3 -m generator --topic "Subah jaldi uthna" --field motivation \
+  --demo --cast host2      # drawn vector casts: host1 host2 guest villain
+```
+
+`fb-host1` / `fb-host2` use our own bundled FB-style character asset
+pack (`assets/characters/`, transparent PNG poses composited with
+bob/sway/scale animation — no key, no stock). Drawn casts: host1
+(black coat + glasses), host2 (curly + neon hoodie, no glasses),
+guest (female, kurta + dupatta), villain (dark hood). In roleplay
+mode the speaking character appears on screen with a name chip.
 
 Free 2D character clips from Pixabay can be composited in at runtime
 with your own free API key, or from clips you download into
@@ -157,8 +174,9 @@ license forbids standalone redistribution). See
 `docs/pixabay-characters.md`.
 
 Roleplay mode gives each character a distinct free voice (host /
-guest / villain) via edge-tts Hindi voices (no key) or offline Piper:
-`python -m generator --topic "Fake Bank Call" --roleplay`.
+guest / villain) via edge-tts Hindi voices (no key) or offline Piper,
+and shows the speaking character on screen:
+`python -m generator --topic "Fake Bank Call" --roleplay --cast fb-host2`.
 See `docs/free-voices-roleplay.md`.
 
 Honest limit: the offline demo is drawn flat-2D animation with a

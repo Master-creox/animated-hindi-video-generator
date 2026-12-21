@@ -87,3 +87,41 @@ class VoicesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CastTest(unittest.TestCase):
+    def test_cast_names(self):
+        from generator import scenes
+        self.assertEqual(
+            scenes.CAST_NAMES,
+            ["host1", "host2", "guest", "villain", "fb-host1", "fb-host2"])
+
+    def test_roleplay_shows_speaker(self):
+        from generator import scenes
+        self.assertEqual(scenes.resolve_cast({"speaker": "villain"},
+                                             "fb-host2"), "villain")
+        self.assertEqual(scenes.resolve_cast({"speaker": "guest"},
+                                             "fb-host1"), "guest")
+        self.assertEqual(scenes.resolve_cast({"speaker": "host"},
+                                             "fb-host2"), "fb-host2")
+        self.assertEqual(scenes.resolve_cast({}, "host2"), "host2")
+        self.assertEqual(scenes.resolve_cast({}, "bogus"), "host1")
+
+    def test_fb_asset_pack_bundled(self):
+        from generator import scenes
+        for cast in ("fb-host1", "fb-host2"):
+            for pose in ("wave", "point", "thumbs", "both_up"):
+                self.assertIsNotNone(scenes._asset_image(cast, pose),
+                                     f"{cast} {pose}")
+
+    def test_each_cast_renders_differently(self):
+        import hashlib
+        from generator import scenes
+        beat = templates.make_beats("Subah jaldi uthna", "motivation")[0]
+        hashes = set()
+        for cast in scenes.CAST_NAMES:
+            img = scenes.render_frame(beat, "Subah jaldi uthna", 0.5, 0, 8,
+                                      seed=13, cast=cast)
+            self.assertEqual(img.size, (1080, 1920))
+            hashes.add(hashlib.md5(img.tobytes()).hexdigest())
+        self.assertEqual(len(hashes), len(scenes.CAST_NAMES))
