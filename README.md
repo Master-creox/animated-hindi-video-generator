@@ -131,13 +131,20 @@ pip install -r requirements.txt          # Pillow; ffmpeg/ffprobe on PATH
 python3 -m generator --topic "Subah jaldi uthna" \
   --field motivation --mode moving --demo
 
+# FB-style AI scenes — free, no key (Pollinations, slow: 1 image/45s)
+python3 -m generator --topic "Subah jaldi uthna" --field motivation \
+  --ai-images pollinations --voice edge
+
 # Your providers — copy .env.example to .env and add YOUR keys:
+#   AGNES_API_KEY        free-trial AI moving clips (best free route)
+#   HF_TOKEN             Hugging Face FLUX scene images (cheap, not free)
+#   FAL_KEY / REPLICATE_API_TOKEN   paid AI moving clips
 #   MASTER_CREOX_API_URL / MASTER_CREOX_API_KEY  script brain
-#   VIDEO_API_URL / VIDEO_API_KEY                moving clips
-#   IMAGE_API_URL / IMAGE_API_KEY                scene images (+zoom)
-#   TTS_API_URL / TTS_API_KEY                    Hindi voiceover
 python3 -m generator --topic "Subah jaldi uthna" --field motivation
 ```
+
+Provider setup step-by-step (Hinglish) with honest costs:
+`docs/provider-setup.md`.
 
 Output (`outputs/video/`): `video.mp4` (1080×1920), `poster.jpg`,
 `caption.txt`, `pin.txt`, `script.md`, `result.json`. Provider HTTP

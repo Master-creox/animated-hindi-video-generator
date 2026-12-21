@@ -42,6 +42,21 @@ class Config:
     # Pixabay free 2D character clips (runtime fetch, never bundled)
     pixabay_key: str = ""
     character_query: str = "2d character animation"
+    # Named AI providers (docs/provider-setup.md). Empty provider =
+    # auto: use whichever key below is configured, else offline demo.
+    image_provider: str = ""     # pollinations | huggingface | generic
+    video_provider: str = ""     # agnes | fal | replicate | generic
+    pollinations_key: str = ""   # optional; classic API needs no key
+    pollinations_model: str = ""  # keyed tier model, e.g. flux
+    hf_token: str = ""
+    hf_model: str = "black-forest-labs/FLUX.1-schnell"
+    agnes_key: str = ""
+    agnes_model: str = "agnes-video-2.5-flash"
+    fal_key: str = ""
+    fal_model: str = "fal-ai/minimax/hailuo-02/standard/text-to-video"
+    replicate_token: str = ""
+    replicate_model: str = "minimax/video-01"
+    seed: int = 42               # same seed = same character look
     timeout: int = 180
 
     @classmethod
@@ -61,6 +76,21 @@ class Config:
             tts_voice=e("TTS_API_VOICE", "default"),
             pixabay_key=e("PIXABAY_API_KEY", ""),
             character_query=e("CHARACTER_QUERY", "2d character animation"),
+            image_provider=e("IMAGE_PROVIDER", "").strip().lower(),
+            video_provider=e("VIDEO_PROVIDER", "").strip().lower(),
+            pollinations_key=e("POLLINATIONS_API_KEY", ""),
+            pollinations_model=e("POLLINATIONS_MODEL", ""),
+            hf_token=e("HF_TOKEN", "") or e("HUGGINGFACE_TOKEN", ""),
+            hf_model=e("HF_IMAGE_MODEL",
+                       "black-forest-labs/FLUX.1-schnell"),
+            agnes_key=e("AGNES_API_KEY", ""),
+            agnes_model=e("AGNES_VIDEO_MODEL", "agnes-video-2.5-flash"),
+            fal_key=e("FAL_KEY", "") or e("FAL_API_KEY", ""),
+            fal_model=e("FAL_VIDEO_MODEL",
+                        "fal-ai/minimax/hailuo-02/standard/text-to-video"),
+            replicate_token=e("REPLICATE_API_TOKEN", ""),
+            replicate_model=e("REPLICATE_VIDEO_MODEL", "minimax/video-01"),
+            seed=int(e("GENERATOR_SEED", "42")),
             timeout=int(e("GENERATOR_TIMEOUT", "180")),
         )
 
@@ -70,11 +100,46 @@ class Config:
 
     @property
     def has_video(self) -> bool:
-        return bool(self.video_url)
+        return bool(self.video_url or self.agnes_key or self.fal_key
+                    or self.replicate_token)
 
     @property
     def has_image(self) -> bool:
-        return bool(self.image_url)
+        # Pollinations classic needs no key, but only runs when the
+        # user explicitly picks it (--ai-images pollinations or
+        # IMAGE_PROVIDER=pollinations): it is slow (1 image / 45s).
+        return bool(self.image_url or self.hf_token
+                    or self.image_provider == "pollinations")
+
+    def resolved_video_provider(self, choice: str = "auto") -> str:
+        """Which video adapter to use ('' = none configured)."""
+        pick = (choice or "auto").lower()
+        if pick == "auto":
+            pick = self.video_provider or "auto"
+        if pick != "auto":
+            return "" if pick == "none" else pick
+        if self.agnes_key:
+            return "agnes"
+        if self.fal_key:
+            return "fal"
+        if self.replicate_token:
+            return "replicate"
+        if self.video_url:
+            return "generic"
+        return ""
+
+    def resolved_image_provider(self, choice: str = "auto") -> str:
+        """Which image adapter to use ('' = none configured)."""
+        pick = (choice or "auto").lower()
+        if pick == "auto":
+            pick = self.image_provider or "auto"
+        if pick != "auto":
+            return "" if pick == "none" else pick
+        if self.hf_token:
+            return "huggingface"
+        if self.image_url:
+            return "generic"
+        return ""
 
     @property
     def has_pixabay(self) -> bool:
@@ -92,4 +157,9 @@ class Config:
             "image": self.has_image,
             "tts": self.has_tts,
             "pixabay": self.has_pixabay,
+            "agnes_video": bool(self.agnes_key),
+            "fal_video": bool(self.fal_key),
+            "replicate_video": bool(self.replicate_token),
+            "huggingface_image": bool(self.hf_token),
+            "pollinations_image": self.image_provider == "pollinations",
         }

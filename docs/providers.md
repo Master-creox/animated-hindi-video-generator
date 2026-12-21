@@ -14,7 +14,24 @@ Authorization: Bearer <MASTER_CREOX_API_KEY>
 -> {"reply": "[{\"overlay\": ..., \"narration\": ..., \"scene\": ...}]"}
 ```
 
-## Moving clips — VIDEO_API_URL
+## Named providers — FB-style AI quality
+
+Step-by-step setup (Hinglish) + cost truth: `docs/provider-setup.md`.
+
+| Adapter | Flag | Key | Cost |
+|---|---|---|---|
+| Pollinations images | `--ai-images pollinations` | none (optional key removes logo/limit) | free, 1 image/45s per IP, ~768px, small logo |
+| Agnes moving clips | `--ai-video agnes` | `AGNES_API_KEY` (free signup) | $0 trial price, limited-time; list $0.025/s |
+| Hugging Face FLUX images | `--ai-images huggingface` | `HF_TOKEN` | no free credit since late 2026; ~$0.003/image |
+| fal.ai clips | `--ai-video fal` | `FAL_KEY` | paid per video second |
+| Replicate clips | `--ai-video replicate` | `REPLICATE_API_TOKEN` | paid per video second |
+
+Every beat prompt carries the character prompt lock (same host
+description word for word) + one seed (`--seed`, default 42) for
+consistency. AI images get the overlay text panel baked on and a
+Ken Burns zoom; provider clips are normalized to 1080x1920.
+
+## Moving clips — VIDEO_API_URL (generic)
 
 ```
 POST {VIDEO_API_URL}
@@ -48,8 +65,8 @@ Authorization: Bearer <TTS_API_KEY>
 
 ## Fallback order (per beat)
 
-1. Video provider clip (mode `moving`)
-2. Image provider + zoom
+1. AI video provider clip (`--ai-video`, mode `moving`)
+2. AI image provider + overlay panel + Ken Burns zoom (`--ai-images`)
 3. Local animated scene (always available, every beat moving)
 
 Script falls back brain -> field template. Voice falls back TTS ->
@@ -58,9 +75,10 @@ logged and the local path finishes the video.
 
 ## Honest limits
 
-- Offline demo scenes are simple flat-shape animation with text, not
-  AI-generated cartoon footage. Full AI quality needs a video/image
-  provider key and a TTS key.
+- Offline demo scenes are drawn flat-2D animation, not AI-generated
+  cartoon footage. FB-style AI quality needs a provider above
+  (Pollinations is free with no key; Agnes moving clips are $0 on a
+  limited-time trial).
 - Template scripts are structurally sound but generic; the brain API
   (or your own editing of `script.md`) makes them topic-specific.
 - Fact-checking is still on you for news/law topics; templates never

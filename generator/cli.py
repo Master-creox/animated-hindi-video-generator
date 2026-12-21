@@ -43,6 +43,24 @@ def main(argv: list[str] | None = None) -> int:
                         help="host/guest/villain dialogue with per-character voices")
     parser.add_argument("--script", default=None,
                         help="dialogue script file ([Overlay] SPEAKER: line)")
+    parser.add_argument("--ai-images", default="auto",
+                        choices=["auto", "pollinations", "huggingface",
+                                 "generic", "none"],
+                        help="AI scene images per beat: pollinations "
+                             "(free, no key, slow), huggingface "
+                             "(HF_TOKEN), generic (IMAGE_API_URL); "
+                             "auto = configured key only "
+                             "(docs/provider-setup.md)")
+    parser.add_argument("--ai-video", default="auto",
+                        choices=["auto", "agnes", "fal", "replicate",
+                                 "generic", "none"],
+                        help="AI moving clips per beat: agnes (free-"
+                             "trial key), fal / replicate (paid), "
+                             "generic (VIDEO_API_URL); auto = "
+                             "configured key only")
+    parser.add_argument("--seed", type=int, default=None,
+                        help="character-consistency seed (default 42 "
+                             "or GENERATOR_SEED)")
     parser.add_argument("--voice", default="auto",
                         choices=["auto", "edge", "piper", "none"],
                         help="free voice engine (docs/free-voices-roleplay.md)")
@@ -63,7 +81,8 @@ def main(argv: list[str] | None = None) -> int:
                         beat_seconds=args.beat_seconds, cfg=cfg,
                         character=args.character, roleplay=args.roleplay,
                         script_file=args.script, voice=args.voice,
-                        cast=args.cast)
+                        cast=args.cast, ai_images=args.ai_images,
+                        ai_video=args.ai_video, seed=args.seed)
     except Exception as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

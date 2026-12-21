@@ -28,12 +28,22 @@ class TemplatesTest(unittest.TestCase):
 class ConfigTest(unittest.TestCase):
     def test_no_keys_means_demo(self):
         for key in list(os.environ):
-            if key.endswith(("_API_URL", "_API_KEY")):
+            if key.endswith(("_API_URL", "_API_KEY", "_TOKEN", "_KEY",
+                             "_PROVIDER")):
                 del os.environ[key]
         cfg = Config.from_env("/nonexistent/.env")
         self.assertEqual(cfg.summary(),
                          {"brain": False, "video": False,
-                          "image": False, "tts": False, "pixabay": False})
+                          "image": False, "tts": False, "pixabay": False,
+                          "agnes_video": False, "fal_video": False,
+                          "replicate_video": False,
+                          "huggingface_image": False,
+                          "pollinations_image": False})
+        # auto with no keys = no AI provider (pollinations is opt-in)
+        self.assertEqual(cfg.resolved_image_provider(), "")
+        self.assertEqual(cfg.resolved_video_provider(), "")
+        self.assertEqual(cfg.resolved_image_provider("pollinations"),
+                         "pollinations")
 
 
 
@@ -194,3 +204,105 @@ class TalkingBodyTest(unittest.TestCase):
             self.assertGreater(max(levels[:18]), 0.7)   # speaking
             self.assertEqual(max(levels[24:36]), 0.0)    # pause: shut
             self.assertGreater(max(levels[44:]), 0.7)    # speaking again
+
+
+class AiProvidersTest(unittest.TestCase):
+    def test_provider_resolution_priority(self):
+        cfg = Config(agnes_key="k", fal_key="k", hf_token="k")
+        self.assertEqual(cfg.resolved_video_provider(), "agnes")
+        self.assertEqual(cfg.resolved_video_provider("fal"), "fal")
+        self.assertEqual(cfg.resolved_video_provider("none"), "")
+        self.assertEqual(cfg.resolved_image_provider(), "huggingface")
+        cfg2 = Config(image_provider="pollinations")
+        self.assertEqual(cfg2.resolved_image_provider(), "pollinations")
+        self.assertTrue(cfg2.has_image)
+
+    def test_scene_prompt_has_character_lock(self):
+        from generator import pipeline
+        beat = {"overlay": "Ruko!", "narration": "Pehle socho."}
+        prompt = pipeline.scene_prompt("fb-host1", beat, "Fake call")
+        self.assertIn("black-rimmed glasses", prompt)
+        self.assertIn("clean-shaven", prompt)
+        self.assertIn("no text", prompt)
+        prompt2 = pipeline.scene_prompt("fb-host2", beat, "Fake call")
+        self.assertIn("curly black hair", prompt2)
+        self.assertNotIn("glasses, plain", prompt2)
+
+    def test_pollinations_url_and_retry(self):
+        import tempfile
+        from unittest import mock
+        from generator import providers
+        cfg = Config()
+        calls = []
+
+        def fake_get(url, key, timeout):
+            calls.append(url)
+            if len(calls) == 1:
+                raise providers.ProviderError(
+                    "GET x -> HTTP 402: free limit (Retry-After: 1)")
+            return b"\xff\xd8\xff" + b"x" * 3000, "image/jpeg", {}
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(providers, "_get", fake_get), \
+                mock.patch.object(providers.time, "sleep",
+                                  lambda s: None):
+            dest = Path(tmp) / "scene.jpg"
+            providers.pollinations_image(cfg, "host waving", dest,
+                                         seed=7)
+            self.assertTrue(dest.exists())
+        self.assertEqual(len(calls), 2)          # waited + retried
+        self.assertIn("image.pollinations.ai/prompt/", calls[0])
+        self.assertIn("seed=7", calls[0])
+        self.assertIn("width=576", calls[0])
+
+    def test_huggingface_needs_token(self):
+        from generator import providers
+        with self.assertRaises(providers.ProviderError):
+            providers.huggingface_image(Config(), "x", Path("/tmp/x.jpg"))
+
+    def test_agnes_job_flow_mocked(self):
+        import json as _json
+        import tempfile
+        from unittest import mock
+        from generator import providers
+        cfg = Config(agnes_key="test-key")
+        seen = {}
+
+        def fake_request(url, key, payload, timeout):
+            seen["url"], seen["payload"] = url, payload
+            return _json.dumps({"video_id": "v123"}).encode(), \
+                "application/json"
+
+        def fake_get(url, key, timeout):
+            seen["poll"] = url
+            return _json.dumps(
+                {"status": "completed",
+                 "url": "https://cdn.example/clip.mp4"}).encode(), \
+                "application/json", {}
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(providers, "_request", fake_request), \
+                mock.patch.object(providers, "_get", fake_get), \
+                mock.patch.object(providers, "_download",
+                                  lambda u, t: b"fake-mp4"):
+            dest = Path(tmp) / "clip.mp4"
+            providers.agnes_video(cfg, "host waving", 5, dest)
+            self.assertEqual(dest.read_bytes(), b"fake-mp4")
+        self.assertTrue(seen["url"].endswith("/v1/videos"))
+        self.assertEqual(seen["payload"]["model"],
+                         "agnes-video-2.5-flash")
+        self.assertEqual(seen["payload"]["size"], "720P")
+        self.assertEqual(seen["payload"]["seconds"], "5")
+        self.assertIn("video_id=v123", seen["poll"])
+
+    def test_overlay_baked_on_ai_image(self):
+        import tempfile
+        from PIL import Image
+        from generator import pipeline
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "ai.jpg"
+            Image.new("RGB", (576, 1024), (30, 90, 160)).save(src)
+            out = Path(tmp) / "framed.jpg"
+            pipeline._overlay_on_image(src, "Dhyaan Do!", out)
+            img = Image.open(out)
+            self.assertEqual(img.size, (1080, 1920))

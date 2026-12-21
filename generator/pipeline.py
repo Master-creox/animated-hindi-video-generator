@@ -13,11 +13,49 @@ from pathlib import Path
 from . import pixabay, providers, scenes, templates, voices
 from .config import Config
 
+# Character prompt lock — copied word for word into every AI image /
+# clip prompt (character-sheet rule: consistency comes from repeating
+# the exact description, never a photo reference).
+CHARACTER_LOCK = {
+    "host1": "A young Indian college-student man, clean-shaven, short "
+             "black hair, black-rimmed glasses, plain BLACK coat "
+             "(coat is black, only thin gold piping on edges) over "
+             "a dark t-shirt. Friendly, serious "
+             "expression.",
+    "host2": "A young Indian college-student man, clean-shaven, curly "
+             "black hair, no glasses, teal hoodie with neon green "
+             "accents. Friendly, serious expression.",
+    "guest": "A young Indian woman, long dark hair, magenta kurta "
+             "with teal dupatta, gold earrings, small bindi. Warm, "
+             "expressive face.",
+    "villain": "A shadowy scam-caller villain in a dark purple hood, "
+               "face half in shadow, red accents, sly smirk.",
+}
+CHARACTER_LOCK["fb-host1"] = CHARACTER_LOCK["host1"]
+CHARACTER_LOCK["fb-host2"] = CHARACTER_LOCK["host2"]
+
+
 def _cast_prompt(cast: str) -> str:
-    """Provider-mode character prompt for the selected cast."""
-    who = scenes.CASTS.get(cast, scenes.CASTS["fb-host1"])["prompt"]
-    return ("Flat 2D cartoon animation, vertical 9:16, " + who +
-            ", consistent character in every scene. Scene: ")
+    """Provider-mode character prompt lock for the selected cast."""
+    who = CHARACTER_LOCK.get(cast, CHARACTER_LOCK["host1"])
+    return ("Flat 2D cartoon animation style, bold clean outlines, "
+            "cel shading. " + who +
+            " Same character, same outfit in every scene. "
+            "Vertical 9:16 composition. Scene: ")
+
+
+def scene_prompt(cast: str, beat: dict, topic: str) -> str:
+    """Full FB-style scene prompt for one beat (image or clip)."""
+    action = beat.get("narration", "").strip()
+    return (_cast_prompt(cast) +
+            f"Full animated scene with a detailed background setting, "
+            f"not a portrait, not a plain backdrop. {topic}: "
+            f"{beat.get('overlay', '')}. {action} "
+            "One clear action, expressive hand gesture, mouth open "
+            "as if speaking to camera, character shown head to knees "
+            "inside the scene. Flat 2D cartoon only — no 3D render, "
+            "no CGI, no photorealism, no real faces, no text, "
+            "no logos, no watermark, no extra limbs.")
 
 
 def _run(cmd: list[str]) -> None:
@@ -94,14 +132,64 @@ def _concat_with_audio(clips: list[Path], audio: Path, dest: Path,
     return dest
 
 
-def _image_to_clip(image: Path, seconds: float, dest: Path) -> Path:
+def _overlay_on_image(image: Path, overlay: str, dest: Path) -> Path:
+    """Bake the beat's short overlay text onto an AI scene image
+    (bottom gold-on-dark panel, FB style; AI images carry no text)."""
+    from PIL import Image, ImageDraw
+    img = Image.open(image).convert("RGB")
+    img = img.resize((1080, 1920), Image.LANCZOS) \
+        if img.size != (1080, 1920) else img
+    if overlay.strip():
+        draw = ImageDraw.Draw(img, "RGBA")
+        font = scenes._font(64)
+        lines, line = [], ""
+        for word in overlay.strip().split():
+            trial = f"{line} {word}".strip()
+            if draw.textlength(trial, font=font) > 940 and line:
+                lines.append(line)
+                line = word
+            else:
+                line = trial
+        lines.append(line)
+        panel_h = 70 + len(lines) * 78
+        draw.rounded_rectangle([40, 1920 - panel_h - 60, 1040,
+                                1920 - 60], radius=36,
+                               fill=(10, 12, 22, 205),
+                               outline=(255, 199, 64), width=4)
+        y = 1920 - panel_h - 60 + 34
+        for text in lines:
+            w = draw.textlength(text, font=font)
+            draw.text(((1080 - w) / 2, y), text, font=font,
+                      fill=(255, 199, 64))
+            y += 78
+    img.save(dest, quality=92)
+    return dest
+
+
+def _image_to_clip(image: Path, seconds: float, dest: Path,
+                   zoom_in: bool = True) -> Path:
+    """Ken Burns motion on an AI scene image (alternate in/out)."""
     frames = int(seconds * 30)
+    zoom = ("min(zoom+0.0012,1.18)" if zoom_in
+            else "if(eq(on,1),1.18,max(zoom-0.0012,1.0))")
     _run(["ffmpeg", "-y", "-loop", "1", "-i", str(image),
           "-vf", (f"scale=1080:1920:force_original_aspect_ratio=increase,"
-                  f"crop=1080:1920,zoompan=z='min(zoom+0.0012,1.18)'"
+                  f"crop=1080:1920,zoompan=z='{zoom}'"
                   f":d={frames}:s=720x1280:fps=30"),
           "-t", str(seconds), "-an", "-c:v", "libx264",
           "-pix_fmt", "yuv420p", str(dest)])
+    return dest
+
+
+def _normalize_clip(src: Path, seconds: float, dest: Path) -> Path:
+    """Provider clip -> exact beat length, 1080x1920, silent, TV range
+    (also fixes rotated / odd-size provider output by crop-fill)."""
+    _run(["ffmpeg", "-y", "-stream_loop", "-1", "-i", str(src),
+          "-vf", ("scale=1080:1920:force_original_aspect_ratio=increase,"
+                  "crop=1080:1920,fps=30,"
+                  "scale=in_range=pc:out_range=tv,format=yuv420p"),
+          "-t", str(seconds), "-an", "-c:v", "libx264",
+          "-preset", "veryfast", "-crf", "20", str(dest)])
     return dest
 
 
@@ -127,16 +215,25 @@ def generate(topic: str, field: str = "general", mode: str = "moving",
              beat_seconds: float = 5.0, cfg: Config | None = None,
              character: str = "auto", roleplay: bool = False,
              script_file: str | None = None, voice: str = "auto",
-             cast: str = "fb-host1",
+             cast: str = "fb-host1", ai_images: str = "auto",
+             ai_video: str = "auto", seed: int | None = None,
              log=print) -> dict:
     cfg = cfg or Config.from_env()
     cast = cast if cast in scenes.CASTS else "fb-host1"
     out = Path(out_dir)
     work = out / "work"
     work.mkdir(parents=True, exist_ok=True)
+    if seed is not None:
+        cfg.seed = seed
     providers_used = cfg.summary()
     if demo:
         providers_used = {k: False for k in providers_used}
+    video_provider = "" if demo else cfg.resolved_video_provider(ai_video)
+    image_provider = "" if demo else cfg.resolved_image_provider(ai_images)
+    if video_provider or image_provider:
+        log(f"AI scenes: video={video_provider or '-'} "
+            f"image={image_provider or '-'} (your keys, your limits; "
+            f"seed {cfg.seed} for character consistency)")
 
     # 1) Script ------------------------------------------------------------
     script_source = "template (offline demo)"
@@ -232,25 +329,33 @@ def generate(topic: str, field: str = "general", mode: str = "moving",
     clips: list[Path] = []
     for i, beat in enumerate(beats):
         dest = work / f"beat_{i:02d}.mp4"
-        prompt = _cast_prompt(scenes.resolve_cast(beat, cast)) + \
-            f"{beat['overlay']}. {beat['narration']}"
+        prompt = scene_prompt(scenes.resolve_cast(beat, cast), beat,
+                              topic)
         done = False
-        if not demo and mode == "moving" and cfg.has_video:
+        if mode == "moving" and video_provider:
             try:
-                providers.video_clip(cfg, prompt, durations[i], dest)
+                raw_clip = work / f"beat_{i:02d}_provider.mp4"
+                providers.ai_video(cfg, video_provider, prompt,
+                                   durations[i], raw_clip)
+                _normalize_clip(raw_clip, durations[i], dest)
                 done = True
-                log(f"beat {i}: video provider clip")
-            except providers.ProviderError as exc:
-                log(f"beat {i}: video provider failed ({exc}); local scene")
-        if not done and not demo and cfg.has_image:
+                log(f"beat {i}: {video_provider} moving clip")
+            except (providers.ProviderError, RuntimeError) as exc:
+                log(f"beat {i}: {video_provider} failed ({exc}); "
+                    f"trying image/local scene")
+        if not done and image_provider:
             try:
                 img = work / f"beat_{i:02d}.jpg"
-                providers.image_scene(cfg, prompt, img)
-                _image_to_clip(img, durations[i], dest)
+                providers.ai_image(cfg, image_provider, prompt, img)
+                framed = work / f"beat_{i:02d}_framed.jpg"
+                _overlay_on_image(img, beat.get("overlay", ""), framed)
+                _image_to_clip(framed, durations[i], dest,
+                               zoom_in=(i % 2 == 0))
                 done = True
-                log(f"beat {i}: image provider + zoom")
+                log(f"beat {i}: {image_provider} AI scene + ken burns")
             except (providers.ProviderError, RuntimeError) as exc:
-                log(f"beat {i}: image provider failed ({exc}); local scene")
+                log(f"beat {i}: {image_provider} failed ({exc}); "
+                    f"local scene")
         if not done:
             if character_clips:
                 raw = work / f"beat_{i:02d}_scene.mp4"
@@ -313,6 +418,9 @@ def generate(topic: str, field: str = "general", mode: str = "moving",
         "demo": bool(demo or not any(providers_used.values())),
         "script_source": script_source, "voice_source": voice_source,
         "providers_configured": providers_used,
+        "ai_video_provider": video_provider or None,
+        "ai_image_provider": image_provider or None,
+        "seed": cfg.seed,
         "cast": cast,
         "character_source": character_source,
         "character_credit": character_credit,
