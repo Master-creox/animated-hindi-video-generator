@@ -36,6 +36,50 @@ def _music_bed(seconds: float, dest: Path) -> Path:
     return dest
 
 
+def mouth_levels_for_audio(audio: Path, seconds: float,
+                           fps: int = scenes.FPS) -> list[float]:
+    """Per-frame mouth openness 0..1 from a voice track's amplitude.
+
+    Decodes the audio to raw PCM with ffmpeg, takes RMS loudness per
+    frame, normalizes against the track's loud parts and gates
+    silence, so the character's mouth opens when the voice speaks
+    and closes in pauses. Returns [] if the audio cannot be read.
+    """
+    import array
+    import math
+    proc = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", str(audio),
+         "-ac", "1", "-ar", "16000", "-f", "s16le", "-"],
+        capture_output=True)
+    if proc.returncode != 0 or not proc.stdout:
+        return []
+    samples = array.array("h")
+    samples.frombytes(proc.stdout[:len(proc.stdout) // 2 * 2])
+    per_frame = max(1, 16000 // fps)
+    rms = []
+    for start in range(0, len(samples), per_frame):
+        chunk = samples[start:start + per_frame]
+        if not chunk:
+            break
+        rms.append(math.sqrt(sum(v * v for v in chunk) / len(chunk)))
+    if not rms:
+        return []
+    loud = sorted(rms)[int(len(rms) * 0.9)] or max(rms) or 1.0
+    levels, prev = [], 0.0
+    for value in rms:
+        level = min(1.0, value / loud * 1.15)
+        if level < 0.08:                    # silence gate: mouth shut
+            level = 0.0
+        prev = max(level, prev * 0.55)      # smooth the closing
+        if level == 0.0 and prev < 0.12:    # then shut fully
+            prev = 0.0
+        levels.append(round(prev, 3))
+    frames = max(1, int(seconds * fps))
+    if len(levels) < frames:                # pad the padded tail shut
+        levels += [0.0] * (frames - len(levels))
+    return levels[:frames]
+
+
 def _concat_with_audio(clips: list[Path], audio: Path, dest: Path,
                        work: Path) -> Path:
     listing = work / "concat.txt"
@@ -161,6 +205,29 @@ def generate(topic: str, field: str = "general", mode: str = "moving",
             log(f"pixabay failed ({exc}); built-in cast {cast}")
     log(f"cast: {cast} | character clips: {character_source}")
 
+    # 1c) TTS provider voice before scenes (mouth sync needs the audio)
+    tts_parts: list[Path] = []
+    if not voice_parts and not demo and cfg.has_tts:
+        try:
+            for i, beat in enumerate(beats):
+                part = work / f"voice_{i:02d}.mp3"
+                providers.tts_audio(cfg, beat["narration"], part)
+                tts_parts.append(part)
+            voice_source = "TTS provider (user key)"
+        except (providers.ProviderError, RuntimeError) as exc:
+            log(f"TTS failed ({exc}); music bed instead")
+            tts_parts = []
+
+    # Mouth openness per beat from the voice amplitude (demo: rhythm)
+    mouth_levels = []
+    for i in range(len(beats)):
+        src = (voice_parts or tts_parts)
+        levels = (mouth_levels_for_audio(src[i], durations[i])
+                  if i < len(src) else [])
+        mouth_levels.append(levels or None)
+    if any(mouth_levels):
+        log("mouth: synced to voice amplitude")
+
     # 2) Scenes (every beat moving) ---------------------------------------
     clips: list[Path] = []
     for i, beat in enumerate(beats):
@@ -189,14 +256,16 @@ def generate(topic: str, field: str = "general", mode: str = "moving",
                 raw = work / f"beat_{i:02d}_scene.mp4"
                 scenes.render_beat_clip(beat, topic, i, len(beats),
                                         durations[i], raw,
-                                        character_panel=True, cast=cast)
+                                        character_panel=True, cast=cast,
+                                        mouth_levels=mouth_levels[i])
                 _composite_character(
                     raw, character_clips[i % len(character_clips)],
                     durations[i], start=sum(durations[:i]), dest=dest)
                 log(f"beat {i}: scene + character clip panel")
             else:
                 scenes.render_beat_clip(beat, topic, i, len(beats),
-                                        durations[i], dest, cast=cast)
+                                        durations[i], dest, cast=cast,
+                                        mouth_levels=mouth_levels[i])
                 log(f"beat {i}: local animated scene")
         clips.append(dest)
 
@@ -215,24 +284,13 @@ def generate(topic: str, field: str = "general", mode: str = "moving",
                            encoding="utf-8")
         _run(["ffmpeg", "-y", "-f", "concat", "-safe", "0",
               "-i", str(listing), "-c:a", "aac", str(audio)])
-    elif not demo and cfg.has_tts:
-        try:
-            parts = []
-            for i, beat in enumerate(beats):
-                part = work / f"voice_{i:02d}.mp3"
-                providers.tts_audio(cfg, beat["narration"], part)
-                parts.append(part)
-            listing = work / "voice_concat.txt"
-            listing.write_text(
-                "".join(f"file '{p.resolve()}'\n" for p in parts),
-                encoding="utf-8")
-            _run(["ffmpeg", "-y", "-f", "concat", "-safe", "0",
-                  "-i", str(listing), "-c:a", "aac", str(audio)])
-            voice_source = "TTS provider (user key)"
-        except (providers.ProviderError, RuntimeError) as exc:
-            log(f"TTS failed ({exc}); music bed instead")
-            voice_source = "generated music bed (demo, no voiceover)"
-            _music_bed(total_seconds, audio)
+    elif tts_parts:
+        listing = work / "voice_concat.txt"
+        listing.write_text(
+            "".join(f"file '{q.resolve()}'\n" for q in tts_parts),
+            encoding="utf-8")
+        _run(["ffmpeg", "-y", "-f", "concat", "-safe", "0",
+              "-i", str(listing), "-c:a", "aac", str(audio)])
     elif not voice_parts:
         voice_source = "generated music bed (demo, no voiceover)"
         _music_bed(total_seconds, audio)

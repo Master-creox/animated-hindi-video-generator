@@ -125,3 +125,72 @@ class CastTest(unittest.TestCase):
             self.assertEqual(img.size, (1080, 1920))
             hashes.add(hashlib.md5(img.tobytes()).hexdigest())
         self.assertEqual(len(hashes), len(scenes.CAST_NAMES))
+
+
+class TalkingBodyTest(unittest.TestCase):
+    def test_rhythmic_mouth_opens_and_closes(self):
+        from generator import scenes
+        levels = [scenes.rhythmic_mouth(i / 20) for i in range(100)]
+        self.assertGreater(max(levels), 0.7)      # wide open
+        self.assertIn(0.0, levels)                 # closed in pauses
+
+    def test_pose_switching_inside_beat(self):
+        from generator import scenes
+        poses = {scenes._pose_at("wave", i / 10) for i in range(50)}
+        self.assertTrue({"wave", "point", "thumbs"} <= poses)
+        self.assertEqual(scenes._pose_at("walk", 2.0), "walk")
+
+    def test_body_motion_moves_and_enters(self):
+        from generator import scenes
+        dx0, dy0, tilt0, _, _ = scenes._body_motion(0.0)
+        dx1, dy1, tilt1, sx, sy = scenes._body_motion(1.3)
+        self.assertLess(dx0, -300)                 # walk-in from left
+        self.assertGreater(dx1, -40)               # settled in place
+        self.assertNotEqual(round(dy0), round(dy1))  # bounce
+        self.assertNotEqual(round(tilt0, 2), round(tilt1, 2))
+        self.assertAlmostEqual(sx * sy, 1.0, places=2)  # squash-stretch
+
+    def test_mouth_open_vs_closed_frame_differs(self):
+        import hashlib
+        from generator import scenes
+        beat = templates.make_beats("Subah jaldi uthna", "motivation")[2]
+        hashes = set()
+        for cast in ("fb-host2", "guest", "villain"):
+            for mouth in (0.0, 1.0):
+                img = scenes.render_frame(beat, "Subah jaldi uthna", 0.5,
+                                          2, 8, seed=13, cast=cast,
+                                          mouth=mouth, seconds=5.0)
+                hashes.add(hashlib.md5(img.tobytes()).hexdigest())
+        self.assertEqual(len(hashes), 6)           # every mouth differs
+
+    def test_body_position_changes_across_frames(self):
+        import hashlib
+        from generator import scenes
+        beat = templates.make_beats("Subah jaldi uthna", "motivation")[2]
+        hashes = set()
+        for t in (0.05, 0.3, 0.55, 0.8):
+            img = scenes.render_frame(beat, "Subah jaldi uthna", t, 2, 8,
+                                      seed=13, cast="fb-host2",
+                                      mouth=0.5, seconds=5.0)
+            hashes.add(hashlib.md5(img.tobytes()).hexdigest())
+        self.assertEqual(len(hashes), 4)
+
+    def test_mouth_levels_from_voice_amplitude(self):
+        import subprocess
+        import tempfile
+        from generator import pipeline
+        with tempfile.TemporaryDirectory() as tmp:
+            audio = Path(tmp) / "voice.wav"
+            # 1s loud tone, 1s silence, 1s loud tone
+            subprocess.run(
+                ["ffmpeg", "-y", "-v", "error",
+                 "-f", "lavfi", "-i", "sine=frequency=220:duration=1",
+                 "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono:d=1",
+                 "-f", "lavfi", "-i", "sine=frequency=330:duration=1",
+                 "-filter_complex", "[0][1][2]concat=n=3:v=0:a=1",
+                 str(audio)], check=True)
+            levels = pipeline.mouth_levels_for_audio(audio, 3.0)
+            self.assertEqual(len(levels), 60)
+            self.assertGreater(max(levels[:18]), 0.7)   # speaking
+            self.assertEqual(max(levels[24:36]), 0.0)    # pause: shut
+            self.assertGreater(max(levels[44:]), 0.7)    # speaking again

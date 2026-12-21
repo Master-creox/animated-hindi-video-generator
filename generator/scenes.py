@@ -8,9 +8,13 @@ hair, kurta + dupatta) or villain (dark hood). Roleplay beats show
 the speaking character. Detailed props (bed, ringing alarm clock, phone,
 desk, calendar, stairs, wall clock, trophy), layered room/outdoor
 backgrounds, a speech bubble, big readable overlay + narration panels
-and progress dots. Every beat moves: host bob/walk/arm gestures,
-blinking, talking mouth, sunrise, clock hands, alarm shake, drifting
-clouds and particles.
+and progress dots. Every beat moves: the character's mouth opens and
+closes while speaking (synced to the voice track's amplitude when a
+voice is present, rhythmic syllable pattern in demo mode) and the
+whole body animates — bounce, sway, head tilt, squash-and-stretch,
+walk-in entrance and arm-pose switching (wave/point/thumbs) inside
+each beat — plus blinking, sunrise, clock hands, alarm shake,
+drifting clouds and particles.
 """
 from __future__ import annotations
 
@@ -129,6 +133,12 @@ _asset_cache: dict = {}
 
 def _asset_image(cast: str, pose: str):
     """Transparent FB host PNG for cast+pose, or None if not bundled."""
+    found = _asset_with_key(cast, pose)
+    return found[1] if found else None
+
+
+def _asset_with_key(cast: str, pose: str):
+    """(asset_key, image) for cast+pose, or None if not bundled."""
     prefix = CASTS.get(cast, {}).get("asset")
     if not prefix:
         return None
@@ -149,32 +159,138 @@ def _asset_image(cast: str, pose: str):
             else:
                 _asset_cache[key] = None
         if _asset_cache[key] is not None:
-            return _asset_cache[key]
+            return key, _asset_cache[key]
     return None
 
 
-def _draw_character(draw, img, cx, ground, t, pose, cast):
-    """Draw cast at cx/ground; FB assets composite with bob+scale+sway.
+# ------------------------------------------------------- talking mouth
+# Calibrated mouth anchors on the bundled FB host PNGs, as fractions of
+# the asset size: (center_x, center_y, mouth_width, skin_rgb). The
+# animated mouth is drawn over the asset's painted mouth each frame.
+_MOUTH_ANCHORS = {
+    "fb-host1-wave": (0.614, 0.208, 0.160, (250, 182, 118)),
+    "fb-host1-point": (0.656, 0.190, 0.100, (252, 190, 130)),
+    "fb-host2-wave": (0.558, 0.192, 0.150, (251, 172, 110)),
+    "fb-host2-thumbs": (0.502, 0.228, 0.190, (251, 178, 112)),
+}
 
+
+def rhythmic_mouth(phase: float) -> float:
+    """Demo-mode mouth openness 0..1: syllable rhythm with phrase gaps.
+
+    ``phase`` is seconds into the beat. Talks in ~0.9s phrases with a
+    short closed-mouth pause, opening/closing like speech syllables.
+    """
+    phrase = phase % 1.15
+    if phrase > 0.92:                       # pause between phrases
+        return 0.0
+    syllable = abs(math.sin(phase * math.pi * 7.0))
+    wobble = 0.75 + 0.25 * math.sin(phase * math.pi * 2.3)
+    return max(0.0, min(1.0, syllable * wobble))
+
+
+def _draw_mouth_shape(draw, cx, cy, width, level, skin, lip=(150, 62, 52)):
+    """Talking mouth at cx/cy: closed smile -> open with teeth+tongue."""
+    level = max(0.0, min(1.0, level))
+    w = width
+    # skin patch hides the painted/static mouth underneath
+    draw.ellipse([cx - w * 0.62, cy - w * 0.34, cx + w * 0.62, cy + w * 0.40],
+                 fill=skin)
+    if level < 0.12:                        # closed: smile line
+        draw.arc([cx - w * 0.42, cy - w * 0.30, cx + w * 0.42, cy + w * 0.28],
+                 15, 165, fill=lip, width=max(3, int(w * 0.07)))
+        return
+    open_h = w * (0.16 + 0.52 * level)      # jaw drops with level
+    draw.ellipse([cx - w * 0.44, cy - w * 0.16,
+                  cx + w * 0.44, cy - w * 0.16 + open_h],
+                 fill=(122, 34, 38), outline=lip,
+                 width=max(3, int(w * 0.05)))
+    # upper teeth
+    teeth_h = min(open_h * 0.42, w * 0.20)
+    draw.pieslice([cx - w * 0.40, cy - w * 0.16,
+                   cx + w * 0.40, cy - w * 0.16 + teeth_h * 2],
+                  0, 180, fill=(255, 255, 255))
+    if level > 0.45:                        # tongue when wide open
+        draw.ellipse([cx - w * 0.26, cy + open_h * 0.42,
+                       cx + w * 0.26, cy - w * 0.16 + open_h * 0.98],
+                      fill=(232, 110, 120))
+
+
+def _pose_at(pose: str, phase: float) -> str:
+    """Arm-pose switching inside a beat (walk keeps walking legs).
+
+    The beat's own pose leads, then the character gestures through
+    wave/point/thumbs and back, roughly every 1.1 seconds.
+    """
+    if pose == "walk":
+        return pose
+    gesture = {"wave": "point", "point": "wave", "stop": "point",
+               "think": "point", "thumbs": "wave",
+               "both_up": "thumbs"}.get(pose, "wave")
+    slot = int(phase / 1.1) % 4
+    return (pose, gesture, pose, "thumbs" if pose != "thumbs"
+            else "wave")[slot]
+
+
+def _body_motion(phase: float):
+    """Whole-body motion for a frame: bounce/sway/tilt/squash/entrance.
+
+    Returns (dx, dy, tilt_degrees, scale_x, scale_y). Entrance slides
+    the character in from the left over the first ~0.7s with a hop.
+    """
+    bounce = -abs(math.sin(phase * math.pi * 3.4)) * 26
+    sway = math.sin(phase * math.pi * 1.7) * 20
+    tilt = math.sin(phase * math.pi * 1.7 + 0.6) * 3.2
+    squash = math.sin(phase * math.pi * 6.8) * 0.022
+    enter = min(1.0, phase / 0.7)
+    ease = 1 - (1 - enter) ** 3
+    dx = sway - (1 - ease) * 340
+    dy = bounce - math.sin(ease * math.pi) * 46
+    return dx, dy, tilt, 1 - squash, 1 + squash
+
+
+def _draw_character(draw, img, cx, ground, t, pose, cast,
+                    mouth=None, phase=None):
+    """Draw cast at cx/ground with talking mouth + full-body motion.
+
+    ``mouth`` is openness 0..1 (voice-amplitude synced when the
+    pipeline supplies it; rhythmic demo pattern when None). ``phase``
+    is seconds into the beat driving bounce/sway/tilt/pose switching.
     Returns a fresh Draw (paste invalidates the old one). Drawn casts
     (host1/host2/guest/villain) render vector-style; fb-host1/fb-host2
-    paste the bundled cartoon PNG, animated, over the scene.
+    paste the bundled cartoon PNG with an animated mouth overlay.
     """
-    asset = _asset_image(cast, pose)
-    if asset is None:
+    if phase is None:
+        phase = t * 5.0
+    if mouth is None:
+        mouth = rhythmic_mouth(phase)
+    pose = _pose_at(pose, phase)
+    found = _asset_with_key(cast, pose)
+    if found is None:
         _host(draw, cx, ground, t, pose,
-              cast=CASTS.get(cast, {}).get("fallback", cast))
+              cast=CASTS.get(cast, {}).get("fallback", cast),
+              mouth=mouth, phase=phase)
         return draw
-    bob = math.sin(t * math.pi * 6) * 12
-    sway = math.sin(t * math.pi * 3) * 10
-    scale = 1 + math.sin(t * math.pi * 4) * 0.018
-    height = int(920 * scale)
-    width = round(asset.width * height / asset.height)
+    key, asset = found
+    dx, dy, tilt, sx, sy = _body_motion(phase)
+    height = int(920 * sy)
+    width = round(asset.width * 920 / asset.height * sx)
     char = asset.resize((width, height), Image.LANCZOS)
-    draw.ellipse([cx - 200, ground - 28, cx + 200, ground + 32],
-                 fill=(0, 0, 0, 95))
-    img.paste(char, (int(cx - width / 2 + sway), int(ground - height + bob)),
-              char)
+    anchor = _MOUTH_ANCHORS.get(key)
+    if anchor:                              # animated talking mouth
+        fx, fy, fw, skin = anchor
+        _draw_mouth_shape(ImageDraw.Draw(char, "RGBA"),
+                          fx * width, fy * height, fw * width,
+                          mouth, skin + (255,))
+    if tilt:                                # head/body tilt
+        char = char.rotate(tilt, resample=Image.BICUBIC, expand=True)
+    # shadow shrinks as the body bounces up
+    lift = max(0.0, -dy) / 72.0
+    sh_w = 200 * (1 - 0.18 * lift)
+    draw.ellipse([cx + dx - sh_w, ground - 28, cx + dx + sh_w, ground + 32],
+                 fill=(0, 0, 0, int(95 - 35 * lift)))
+    img.paste(char, (int(cx - char.width / 2 + dx),
+                     int(ground - char.height + dy)), char)
     return ImageDraw.Draw(img, "RGBA")
 
 _FONT_CANDIDATES = [
@@ -486,27 +602,38 @@ def _arm(draw, sx, sy, ex, ey, bend=40, color=COAT, skin=SKIN):
                  outline=(205, 160, 120), width=3)
 
 
-def _host(draw, cx, ground, t, pose, cast="host1"):
+def _host(draw, cx, ground, t, pose, cast="host1", mouth=None, phase=None):
     """Big expressive drawn character, ~860px tall. ground = feet y.
 
     cast: host1 black coat + glasses | host2 curly + neon hoodie |
-    guest female kurta + dupatta | villain dark hood.
+    guest female kurta + dupatta | villain dark hood. Mouth opens with
+    ``mouth`` (0..1); whole body bounces/sways/tilts with ``phase``.
     """
     st = CASTS.get(cast, CASTS["host1"])
     skin, main, accent = st["skin"], st["main"], st["accent"]
-    bob = math.sin(t * math.pi * 6) * 9
+    if phase is None:
+        phase = t * 5.0
+    if mouth is None:
+        mouth = rhythmic_mouth(phase)
+    dx, dy, tilt, _sx, sy = _body_motion(phase)
+    cx = cx + dx
+    bob = dy
     walk = pose == "walk"
-    swing = math.sin(t * math.pi * 8) * 46 if walk else 0
-    hip_y = ground - 330 + bob
-    shoulder_y = ground - 640 + bob
+    swing = math.sin(phase * math.pi * 4.4) * 52 if walk else 0
+    hip_y = ground - 330 * sy + bob
+    shoulder_y = ground - 640 * sy + bob
     head_r = 118
     head_y = shoulder_y - 128
-    # shadow
-    draw.ellipse([cx - 190, ground - 26, cx + 190, ground + 30],
-                 fill=(0, 0, 0, 90))
+    hcx = cx + tilt * 7                     # head tilt shifts the head
+    # shadow (shrinks as the body bounces up)
+    lift = max(0.0, -dy) / 72.0
+    sh_w = 190 * (1 - 0.18 * lift)
+    draw.ellipse([cx - sh_w, ground - 26, cx + sh_w, ground + 30],
+                 fill=(0, 0, 0, int(90 - 32 * lift)))
     # legs + shoes
     for sgn, sw in ((-1, swing), (1, -swing)):
-        foot_x, foot_y = cx + sgn * 78 + sw, ground - (abs(sw) * .35 if walk else 0)
+        foot_x = cx + sgn * 78 + sw
+        foot_y = ground + dy * 0.55 - (abs(sw) * .35 if walk else 0)
         knee = (cx + sgn * 66 + sw * .5, (hip_y + foot_y) / 2)
         draw.line([(cx + sgn * 46, hip_y), knee, (foot_x, foot_y - 18)],
                   fill=st["pants"], width=58, joint="curve")
@@ -644,60 +771,62 @@ def _host(draw, cx, ground, t, pose, cast="host1"):
         _arm(draw, *ls, cx - 232, hip_y + 36, color=main, skin=skin)
         _arm(draw, *rs, cx + 232, hip_y + 36, color=main, skin=skin)
     # neck + head
-    draw.rectangle([cx - 34, head_y + head_r - 36, cx + 34, shoulder_y + 26],
+    draw.polygon([(cx - 34, shoulder_y + 26), (cx + 34, shoulder_y + 26),
+                  (hcx + 34, head_y + head_r - 36),
+                  (hcx - 34, head_y + head_r - 36)],
                    fill=_lerp(skin, (160, 110, 70), .25))
     for sgn in (-1, 1):
-        draw.ellipse([cx + sgn * head_r - 26, head_y - 6,
-                      cx + sgn * head_r + 26, head_y + 58], fill=skin)
+        draw.ellipse([hcx + sgn * head_r - 26, head_y - 6,
+                      hcx + sgn * head_r + 26, head_y + 58], fill=skin)
         if cast == "guest":  # gold earrings
-            ex = cx + sgn * (head_r + 2)
+            ex = hcx + sgn * (head_r + 2)
             draw.ellipse([ex - 13, head_y + 52, ex + 13, head_y + 88],
                          outline=GOLD, width=7)
-    draw.ellipse([cx - head_r, head_y - head_r, cx + head_r, head_y + head_r],
+    draw.ellipse([hcx - head_r, head_y - head_r, hcx + head_r, head_y + head_r],
                  fill=skin, outline=(214, 168, 128), width=3)
     if cast == "villain":  # hood shadow over the top of the face
-        draw.pieslice([cx - head_r, head_y - head_r, cx + head_r,
+        draw.pieslice([hcx - head_r, head_y - head_r, hcx + head_r,
                        head_y + 66], 180, 360, fill=(20, 16, 34, 165))
     # hair by cast (clean-shaven faces, no beard on anyone)
     hair = st["hair_color"]
     if st["hair"] == "sweep":
-        draw.pieslice([cx - head_r - 4, head_y - head_r - 16, cx + head_r + 4,
+        draw.pieslice([hcx - head_r - 4, head_y - head_r - 16, hcx + head_r + 4,
                        head_y + 52], 178, 362, fill=hair)
-        draw.polygon([(cx - head_r, head_y - 34), (cx - 30, head_y - head_r + 18),
-                      (cx + 66, head_y - 66), (cx + head_r, head_y - 40),
-                      (cx + head_r, head_y - 84), (cx - head_r, head_y - 84)],
+        draw.polygon([(hcx - head_r, head_y - 34), (hcx - 30, head_y - head_r + 18),
+                      (hcx + 66, head_y - 66), (hcx + head_r, head_y - 40),
+                      (hcx + head_r, head_y - 84), (hcx - head_r, head_y - 84)],
                      fill=hair)
     elif st["hair"] == "curly":
         rng = random.Random(7)
         for i in range(26):
             a = math.radians(180 + i * (180 / 25))
-            hx = cx + math.cos(a) * head_r * .92
+            hx = hcx + math.cos(a) * head_r * .92
             hy = head_y - 18 + math.sin(a) * head_r * .82
             r = 34 + rng.random() * 20
             draw.ellipse([hx - r, hy - r, hx + r, hy + r], fill=hair,
                          outline=(86, 72, 84), width=4)
         for i in range(9):  # top curls bounce a little
-            hx = cx - 88 + i * 22
+            hx = hcx - 88 + i * 22
             hy = head_y - head_r - 6 + abs(i - 4) * 7 \
                 + math.sin(t * math.pi * 6 + i) * 4
             draw.ellipse([hx - 30, hy - 30, hx + 30, hy + 30], fill=hair,
                          outline=(86, 72, 84), width=4)
     elif st["hair"] == "long":
-        draw.pieslice([cx - head_r - 8, head_y - head_r - 20, cx + head_r + 8,
+        draw.pieslice([hcx - head_r - 8, head_y - head_r - 20, hcx + head_r + 8,
                        head_y + 84], 176, 364, fill=hair)
         for sgn in (-1, 1):  # front strands over shoulders
             sway = math.sin(t * math.pi * 4 + sgn) * 7
-            draw.polygon([(cx + sgn * 84, head_y - 70),
-                          (cx + sgn * 126, head_y - 30),
-                          (cx + sgn * 138 + sway, shoulder_y + 210),
-                          (cx + sgn * 92, shoulder_y + 196)], fill=hair)
-        draw.ellipse([cx - 15, head_y - 62, cx + 15, head_y - 32],
+            draw.polygon([(hcx + sgn * 84, head_y - 70),
+                          (hcx + sgn * 126, head_y - 30),
+                          (hcx + sgn * 138 + sway, shoulder_y + 210),
+                          (hcx + sgn * 92, shoulder_y + 196)], fill=hair)
+        draw.ellipse([hcx - 15, head_y - 62, hcx + 15, head_y - 32],
                      fill=(196, 40, 52))  # bindi
     # brows, glasses (host1 only), blinking eyes
     blink = (t * 5) % 1 < 0.07
     look = math.sin(t * math.pi * 2) * 7
     for sgn in (-1, 1):
-        ex = cx + sgn * 54
+        ex = hcx + sgn * 54
         if cast == "villain":  # angled angry brows
             draw.line([(ex - sgn * 36, head_y - 30), (ex + sgn * 34, head_y - 52)],
                       fill=(18, 14, 26), width=11)
@@ -723,28 +852,24 @@ def _host(draw, cx, ground, t, pose, cast="host1"):
                     draw.line([(lx, head_y - 16), (lx - 6 + k * 6, head_y - 30)],
                               fill=(30, 22, 20), width=6)
     if st["glasses"]:
-        draw.line([(cx - 10, head_y), (cx + 10, head_y)],
+        draw.line([(hcx - 10, head_y), (hcx + 10, head_y)],
                   fill=(14, 14, 18), width=9)
-        draw.line([(cx - head_r, head_y - 8), (cx - 100, head_y - 8)],
+        draw.line([(hcx - head_r, head_y - 8), (hcx - 100, head_y - 8)],
                   fill=(14, 14, 18), width=8)
-        draw.line([(cx + 100, head_y - 8), (cx + head_r, head_y - 8)],
+        draw.line([(hcx + 100, head_y - 8), (hcx + head_r, head_y - 8)],
                   fill=(14, 14, 18), width=8)
     # nose, cheeks, talking mouth (villain smirks, guest lipstick)
-    draw.line([(cx + 4, head_y + 18), (cx - 6, head_y + 46), (cx + 10, head_y + 50)],
+    draw.line([(hcx + 4, head_y + 18), (hcx - 6, head_y + 46), (hcx + 10, head_y + 50)],
               fill=(206, 154, 112), width=7)
     for sgn in (-1, 1):
-        draw.ellipse([cx + sgn * 82 - 26, head_y + 42, cx + sgn * 82 + 26,
+        draw.ellipse([hcx + sgn * 82 - 26, head_y + 42, hcx + sgn * 82 + 26,
                       head_y + 78], fill=(248, 170, 150, 120))
-    talk = 10 + abs(math.sin(t * math.pi * 12)) * 20
-    if cast == "villain":
-        draw.arc([cx - 46, head_y + 40, cx + 52, head_y + 96], 15, 130,
-                 fill=(120, 44, 48), width=10)
+    if cast == "villain" and mouth < 0.12:
+        draw.arc([hcx - 46, head_y + 40, hcx + 52, head_y + 96], 15, 130,
+                 fill=(120, 44, 48), width=10)   # closed smirk
     else:
-        draw.pieslice([cx - 44, head_y + 52, cx + 44, head_y + 52 + talk + 34],
-                      8, 172,
-                      fill=(196, 64, 92) if cast == "guest" else (146, 64, 54))
-        draw.rectangle([cx - 38, head_y + 56, cx + 38, head_y + 70],
-                       fill=(255, 255, 255))
+        lip = (196, 64, 92) if cast == "guest" else (150, 62, 52)
+        _draw_mouth_shape(draw, hcx, head_y + 66, 96, mouth, skin, lip=lip)
 
 
 # ---------------------------------------------------------------- scenes
@@ -882,7 +1007,10 @@ PANEL = (64, 548, 624, 1446)  # character clip inset (x0, y0, x1, y1)
 
 def render_frame(beat: dict, topic: str, t: float, index: int,
                  total: int, seed: int, character_panel: bool = False,
-                 cast: str = "fb-host1") -> Image.Image:
+                 cast: str = "fb-host1", mouth: float | None = None,
+                 seconds: float = 5.0) -> Image.Image:
+    """One frame; mouth 0..1 syncs the talking mouth (None = demo
+    rhythm), seconds is the beat length driving body motion."""
     global _PANEL_MODE
     _PANEL_MODE = character_panel
     img = Image.new("RGB", (W, H), (30, 40, 80))
@@ -908,12 +1036,12 @@ def render_frame(beat: dict, topic: str, t: float, index: int,
         _room(draw, t)
         _bed(draw, 470 + slide, 1260, 560, t)
         _alarm_clock(draw, 838, 1078, 122, t)
-        draw = _draw_character(draw, img, 300, ground, t, "wave", char)
+        draw = _draw_character(draw, img, 300, ground, t, "wave", char, mouth=mouth, phase=t * seconds)
         say(draw, "Alarm baja… uthna hai!", 452, 700, 430)
     elif index == 1:                     # problem: phone snooze
         _room(draw, t, warm=False)
         _bed(draw, 430 + slide, 1300, 600, t)
-        draw = _draw_character(draw, img, 292, ground, t, "think", char)
+        draw = _draw_character(draw, img, 292, ground, t, "think", char, mouth=mouth, phase=t * seconds)
         layer, pos = _phone(draw, 792, 880, 300, t,
                             [("5:00 AM", 74, DARK), ("Alarm!", 52, (232, 72, 72)),
                              ("SNOOZE", 56, (255, 140, 40)),
@@ -926,7 +1054,7 @@ def render_frame(beat: dict, topic: str, t: float, index: int,
         draw = ImageDraw.Draw(img, "RGBA")
         _stairs(draw, 520 + slide, 1420, 520, t)
         _calendar(draw, 690, 500, 320, t)
-        draw = _draw_character(draw, img, 300, ground, t, "point", char)
+        draw = _draw_character(draw, img, 300, ground, t, "point", char, mouth=mouth, phase=t * seconds)
         say(draw, "Sirf chhota kadam!", 470, 880, 430)
     elif index == 3:                     # point 2: desk, phone away
         _room(draw, t)
@@ -938,19 +1066,19 @@ def render_frame(beat: dict, topic: str, t: float, index: int,
         draw = ImageDraw.Draw(img, "RGBA")
         draw.line([(560, 930), (720, 1170)], fill=(232, 72, 72), width=20)
         draw.line([(720, 930), (560, 1170)], fill=(232, 72, 72), width=20)
-        draw = _draw_character(draw, img, 292, ground, t, "stop", char)
+        draw = _draw_character(draw, img, 292, ground, t, "stop", char, mouth=mouth, phase=t * seconds)
         say(draw, "Phone door rakho!", 470, 620, 440)
     elif index == 4:                     # point 3: wall clock routine
         _room(draw, t)
         _wall_clock(draw, 790, 760, 218, t)
         _calendar(draw, 640, 1080, 300, t)
-        draw = _draw_character(draw, img, 300, ground, t, "point", char)
+        draw = _draw_character(draw, img, 300, ground, t, "point", char, mouth=mouth, phase=t * seconds)
         say(draw, "Roz ek hi time!", 452, 470, 440)
     elif index == 5:                     # example: sunrise walk
         _outdoor(draw, img, t, seed)
         draw = ImageDraw.Draw(img, "RGBA")
         cx = 300 + t * 330
-        draw = _draw_character(draw, img, cx, ground, t, "walk", char)
+        draw = _draw_character(draw, img, cx, ground, t, "walk", char, mouth=mouth, phase=t * seconds)
         say(draw, "7 din me farak dikhega!", 528, 640, 500)
     elif index == 6:                     # lesson: trophy
         _outdoor(draw, img, t, seed, dawn=False)
@@ -959,13 +1087,13 @@ def render_frame(beat: dict, topic: str, t: float, index: int,
             _shield(draw, 800, 920, 230, t)
         else:
             _trophy(draw, 800, 1080, 250, t)
-        draw = _draw_character(draw, img, 300, ground, t, "thumbs", char)
+        draw = _draw_character(draw, img, 300, ground, t, "thumbs", char, mouth=mouth, phase=t * seconds)
         _speech(draw, _short_line(narration), 462, 500, 520, t)
     else:                                # end: follow
         img.paste(_gradient((18, 20, 34), (74, 54, 18)), (0, 0))
         draw = ImageDraw.Draw(img, "RGBA")
         _particles(draw, t, seed, 44)
-        draw = _draw_character(draw, img, 540, 1480, t, "both_up", char)
+        draw = _draw_character(draw, img, 540, 1480, t, "both_up", char, mouth=mouth, phase=t * seconds)
         draw.rounded_rectangle([140, 330, 940, 560], radius=44,
                                fill=(0, 0, 0, 175), outline=GOLD, width=7)
         _text_block(draw, "FOLLOW KARO", 540, 378, 88, GOLD, 780, max_lines=1)
@@ -1037,8 +1165,13 @@ def render_frame(beat: dict, topic: str, t: float, index: int,
 def render_beat_clip(beat: dict, topic: str, index: int, total: int,
                      seconds: float, dest: Path,
                      character_panel: bool = False,
-                     cast: str = "fb-host1") -> Path:
-    """Render one moving beat clip (1080x1920, silent) via ffmpeg pipe."""
+                     cast: str = "fb-host1",
+                     mouth_levels: list[float] | None = None) -> Path:
+    """Render one moving beat clip (1080x1920, silent) via ffmpeg pipe.
+
+    mouth_levels is per-frame mouth openness from the voice track
+    amplitude; None uses the rhythmic demo pattern.
+    """
     frames = max(int(seconds * FPS), 1)
     cmd = ["ffmpeg", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
            "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
@@ -1048,9 +1181,15 @@ def render_beat_clip(beat: dict, topic: str, index: int, total: int,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         for f in range(frames):
+            level = None
+            if mouth_levels:
+                level = mouth_levels[min(
+                    int(f / frames * len(mouth_levels)),
+                    len(mouth_levels) - 1)]
             img = render_frame(beat, topic, f / frames, index, total,
                                seed=index * 97 + 13,
-                               character_panel=character_panel, cast=cast)
+                               character_panel=character_panel, cast=cast,
+                               mouth=level, seconds=seconds)
             proc.stdin.write(img.tobytes())
     finally:
         proc.stdin.close()

@@ -161,11 +161,18 @@ python3 -m generator --topic "Subah jaldi uthna" --field motivation \
 ```
 
 `fb-host1` / `fb-host2` use our own bundled FB-style character asset
-pack (`assets/characters/`, transparent PNG poses composited with
-bob/sway/scale animation — no key, no stock). Drawn casts: host1
-(black coat + glasses), host2 (curly + neon hoodie, no glasses),
-guest (female, kurta + dupatta), villain (dark hood). In roleplay
-mode the speaking character appears on screen with a name chip.
+pack (`assets/characters/`, transparent PNG poses — no key, no
+stock). Drawn casts: host1 (black coat + glasses), host2 (curly +
+neon hoodie, no glasses), guest (female, kurta + dupatta), villain
+(dark hood). In roleplay mode the speaking character appears on
+screen with a name chip.
+
+Every character talks and moves with the whole body: the mouth opens
+and closes while speaking — synced to the voice track's amplitude
+when a voice is present (edge-tts / Piper / TTS provider), rhythmic
+syllable pattern in demo mode — and the body bounces, sways, tilts
+its head, squash-and-stretches, walks in at each beat and switches
+arm poses (wave / point / thumbs) while talking.
 
 Free 2D character clips from Pixabay can be composited in at runtime
 with your own free API key, or from clips you download into
